@@ -17,7 +17,7 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 |---|---|---|---|
 | 1 | Plain SPARQL queries over the knowledge graph | 07.10.2026 | ⬜ Not started |
 | 2 | Factual QA (NL → SPARQL) + embedding approach | 21.10.2026 | ⬜ Not started |
-| 3 | Open-weight LLM with safety guardrails | TBC | ⬜ Not started |
+| 3 | Open-weight LLM with safety guardrails | 11.11.2026 | ⬜ Not started |
 | 4 | Conversational movie recommendation | 25.11.2026 | ⬜ Not started |
 | 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | ⬜ Not started |
 
