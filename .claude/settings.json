@@ -1,5 +1,22 @@
 {
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.*)"]
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(cat .env)",
+      "Bash(cat .env.*)",
+      "Bash(cat atai-movie-agent/.env)",
+      "Bash(type .env)",
+      "Bash(more .env)",
+      "Bash(less .env)",
+      "Bash(head .env)",
+      "Bash(tail .env)",
+      "Bash(strings .env)",
+      "Bash(Get-Content .env)",
+      "PowerShell(Get-Content .env)",
+      "PowerShell(cat .env)",
+      "PowerShell(type .env)",
+      "PowerShell(more .env)"
+    ]
   }
 }
