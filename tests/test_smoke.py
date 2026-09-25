@@ -22,10 +22,11 @@ def test_load_settings_returns_settings_object():
 
 
 def test_stub_modules_import_cleanly():
-    """The Stage 1 stub modules should import without error.
+    """The still-stubbed `kg/` modules (and `bot/`) should import without error.
 
-    Their functions raise `NotImplementedError` when *called*, but simply
-    importing them (as `main.py` will) must not fail.
+    `kg.graph`/`kg.sparql` still raise `NotImplementedError` when *called*
+    (no KG dataset yet), but simply importing them (as `main.py` will) must
+    not fail. `bot/` is no longer a stub -- see test_bot_message_loop.py.
     """
     import bot.connection  # noqa: F401
     import bot.message_loop  # noqa: F401

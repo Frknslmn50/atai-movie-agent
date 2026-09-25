@@ -1,6 +1,15 @@
 python-dotenv==1.0.1
 pytest==8.3.3
 
-# TODO: add the Speakeasy client library (pinned) once confirmed
+# Pinned to commit d48c1ff ("added sse support", 2025-08-11), NOT the
+# current `main` HEAD: main has since gained a commit ("add better log
+# formatting", 3911400) that breaks Speakeasy.__init__ (calls get_logger()
+# without its required `name` arg, crashing on construction). Verified
+# byte-identical (mod line endings) to the course-provided zip
+# (Speakeasy-Python-Client-Library-main.zip) for every file that's part of
+# the installed package -- only README.md and the usecases/ demo script
+# differ, and those aren't imported by anything.
+speakeasypy @ git+https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library@d48c1ff11402e3e750839e52e00067dce32869af
+
 # TODO: add rdflib or an equivalent RDF/SPARQL library (pinned) once the
 #       Stage 1 knowledge graph dataset format is known

@@ -99,5 +99,7 @@ Required for the reports: every external library and what it is used for.
 
 | Library | Purpose | Stage |
 |---|---|---|
-| Speakeasy Python client | Connecting the bot to Speakeasy | 1 |
+| [speakeasypy](https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library) | Connecting the bot to Speakeasy (login, room events, sending messages) | 1 |
+| python-dotenv | Loading `.env` config in `config/settings.py` | 1 |
+| pytest | Running the test suite | 1 |
 | _add as you go_ | | |

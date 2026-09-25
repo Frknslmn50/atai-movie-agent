@@ -1,38 +1,38 @@
 """Speakeasy connection handling.
 
-Responsible for authenticating the bot against Speakeasy and holding
-whatever session/client object the rest of `bot/` needs to poll rooms
-and send messages. Contains no answering logic.
+Wraps the official `speakeasypy` client: authenticates the bot against
+Speakeasy and holds the resulting client for `bot.message_loop` to use.
+Contains no answering logic.
 """
+
+from speakeasypy import Speakeasy
 
 from config.settings import Settings
 
 
 class SpeakeasyConnection:
-    """Represents an authenticated session with the Speakeasy platform.
-
-    TODO: figure out the actual Speakeasy client/SDK (or raw HTTP API) once
-    available, and replace this stub with real login/session handling.
-    """
+    """Holds an authenticated `speakeasypy.Speakeasy` client."""
 
     def __init__(self, settings: Settings) -> None:
-        """Store the settings needed to authenticate (URL, username, password).
-
-        TODO: validate settings and open a session/client here once the
-        Speakeasy API details are known.
-        """
+        """Store the settings needed to authenticate (URL, username, password)."""
         self.settings = settings
+        self.client: Speakeasy | None = None
 
-    def connect(self) -> None:
-        """Authenticate against Speakeasy using SPEAKEASY_URL / BOT_USERNAME / BOT_PASSWORD.
-
-        TODO: implement the actual login call against Speakeasy.
-        """
-        raise NotImplementedError
+    def connect(self) -> Speakeasy:
+        """Create and log in the Speakeasy client using SPEAKEASY_URL / BOT_USERNAME / BOT_PASSWORD."""
+        self.client = Speakeasy(
+            host=self.settings.speakeasy_url,
+            username=self.settings.bot_username,
+            password=self.settings.bot_password,
+        )
+        self.client.login()
+        return self.client
 
     def disconnect(self) -> None:
-        """Close the session/client cleanly.
+        """Log out the Speakeasy client, if connected.
 
-        TODO: implement once a real session object exists.
+        `speakeasypy` also registers its own `atexit` logout, so this is
+        mainly useful for explicit cleanup (e.g. in tests).
         """
-        raise NotImplementedError
+        if self.client is not None:
+            self.client.logout()
