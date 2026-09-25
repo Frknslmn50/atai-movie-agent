@@ -1,36 +1,58 @@
-"""Speakeasy room polling and message send/receive loop.
+"""Speakeasy message loop: registers a handler and starts listening for events.
 
-Owns the loop that watches chatrooms for new messages and dispatches them
-to an answering handler, then sends the reply back. Contains no answering
-logic itself — it only calls out to a handler function.
+Wraps `speakeasypy`'s event-driven SSE client. `speakeasy.start_listening()`
+dispatches events for every active room from a single call, so this
+naturally serves multiple chatrooms concurrently. Contains no answering
+logic itself -- it only calls out to a handler function.
 
-Must support multiple chatrooms concurrently and must never crash on bad
-input: handler calls should be wrapped so a bad message logs an error and
-gets a friendly fallback reply instead of taking the bot down.
+Must never crash on bad input: handler calls are wrapped so a handler
+error is logged and answered with a friendly fallback reply instead of
+taking the bot down.
 """
 
+import logging
 from typing import Callable
+
+from speakeasypy import Chatroom, EventType
 
 from bot.connection import SpeakeasyConnection
 
-# A handler takes an incoming message string and a room id, and returns the
-# natural-language reply to send back.
+logger = logging.getLogger(__name__)
+
+# A handler takes the incoming message text and the room id, and returns
+# the natural-language reply to send back.
 MessageHandler = Callable[[str, str], str]
+
+FALLBACK_REPLY = "Sorry, I ran into a problem answering that. Please try again."
 
 
 def run_message_loop(connection: SpeakeasyConnection, handler: MessageHandler) -> None:
-    """Poll all active rooms for new messages and reply via `handler`.
+    """Register `handler` for incoming messages and start listening (blocks).
 
-    TODO: implement room polling against Speakeasy, concurrent handling of
-    multiple rooms, and wrapping `handler` calls so exceptions are logged
-    and answered with a friendly fallback instead of crashing the bot.
+    Must be called after `connection.connect()`.
     """
-    raise NotImplementedError
+    if connection.client is None:
+        raise RuntimeError("Call connection.connect() before starting the message loop.")
+
+    def _on_message(message: str, room: Chatroom) -> None:
+        try:
+            reply = handler(message, room.room_id)
+        except Exception:
+            logger.exception("Handler failed for room %s", room.room_id)
+            reply = FALLBACK_REPLY
+        room.post_messages(reply)
+
+    connection.client.register_callback(_on_message, EventType.MESSAGE)
+    connection.client.start_listening()
 
 
 def send_message(connection: SpeakeasyConnection, room_id: str, text: str) -> None:
-    """Send `text` to the given room.
+    """Proactively send `text` to the room with the given `room_id`."""
+    if connection.client is None:
+        raise RuntimeError("Call connection.connect() before sending messages.")
 
-    TODO: implement once the Speakeasy send-message API is known.
-    """
-    raise NotImplementedError
+    for room in connection.client.get_rooms():
+        if room.room_id == room_id:
+            room.post_messages(text)
+            return
+    raise ValueError(f"No active room found with id {room_id!r}")
