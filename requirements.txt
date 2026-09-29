@@ -11,5 +11,6 @@ pytest==8.3.3
 # differ, and those aren't imported by anything.
 speakeasypy @ git+https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library@d48c1ff11402e3e750839e52e00067dce32869af
 
-# TODO: add rdflib or an equivalent RDF/SPARQL library (pinned) once the
-#       Stage 1 knowledge graph dataset format is known
+# For loading dataset/graph.nt (RDF/N-Triples) and running SPARQL queries.
+# This is the library the course's own RDFLib tutorial teaches.
+rdflib==7.6.0

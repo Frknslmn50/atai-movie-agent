@@ -1,8 +1,7 @@
 """Smoke test: confirm the Stage 1 skeleton imports cleanly.
 
-TODO: replace/extend with real test cases built from the example
-questions and SPARQL queries on the course project page, once
-`kg.graph` and `kg.sparql` are implemented.
+Real Stage 1 test cases (course example questions/SPARQL queries) live in
+tests/test_kg_sparql.py.
 """
 
 from config.settings import load_settings
@@ -21,12 +20,12 @@ def test_load_settings_returns_settings_object():
     assert hasattr(settings, "data_dir")
 
 
-def test_stub_modules_import_cleanly():
-    """The still-stubbed `kg/` modules (and `bot/`) should import without error.
+def test_modules_import_cleanly():
+    """`bot/` and `kg/` should import without error (as `main.py` does).
 
-    `kg.graph`/`kg.sparql` still raise `NotImplementedError` when *called*
-    (no KG dataset yet), but simply importing them (as `main.py` will) must
-    not fail. `bot/` is no longer a stub -- see test_bot_message_loop.py.
+    Their behavior is covered by real tests elsewhere: bot.message_loop in
+    test_bot_message_loop.py (mocked), kg.graph/kg.sparql in
+    test_kg_sparql.py (real dataset, slow).
     """
     import bot.connection  # noqa: F401
     import bot.message_loop  # noqa: F401

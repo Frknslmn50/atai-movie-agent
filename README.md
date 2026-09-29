@@ -102,4 +102,5 @@ Required for the reports: every external library and what it is used for.
 | [speakeasypy](https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library) | Connecting the bot to Speakeasy (login, room events, sending messages) | 1 |
 | python-dotenv | Loading `.env` config in `config/settings.py` | 1 |
 | pytest | Running the test suite | 1 |
+| [rdflib](https://github.com/RDFLib/rdflib) | Loading `dataset/graph.nt` and running SPARQL queries over the knowledge graph | 1 |
 | _add as you go_ | | |
