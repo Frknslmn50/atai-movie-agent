@@ -67,6 +67,28 @@ def test_run_message_loop_falls_back_when_handler_raises():
     fake_room.post_messages.assert_called_once_with(FALLBACK_REPLY)
 
 
+def test_run_message_loop_survives_a_failed_send():
+    """A room.post_messages() failure (network blip, expired room, etc.)
+    must not escape _on_message -- speakeasypy's own event loop has no
+    exception handling around callbacks, so an escaped exception here
+    would crash the whole bot, not just this one reply."""
+    connection, captured = _connected_fake_connection()
+
+    def echo_handler(message: str, room_id: str) -> str:
+        return f"echo: {message}"
+
+    run_message_loop(connection, echo_handler)
+
+    fake_room = Mock()
+    fake_room.room_id = "room-3"
+    fake_room.post_messages.side_effect = ConnectionError("send failed")
+
+    # Must not raise.
+    captured["on_message"]("hi", fake_room)
+
+    fake_room.post_messages.assert_called_once_with("echo: hi")
+
+
 def test_run_message_loop_requires_a_connected_client():
     connection = SpeakeasyConnection(_FakeSettings())  # connect() never called
 

@@ -7,7 +7,10 @@ logic itself -- it only calls out to a handler function.
 
 Must never crash on bad input: handler calls are wrapped so a handler
 error is logged and answered with a friendly fallback reply instead of
-taking the bot down.
+taking the bot down. Sending the reply is wrapped separately too --
+speakeasypy's own event loop has no exception handling around callbacks,
+so an unhandled error here would otherwise kill the whole bot, not just
+this one reply.
 """
 
 import logging
@@ -40,7 +43,14 @@ def run_message_loop(connection: SpeakeasyConnection, handler: MessageHandler) -
         except Exception:
             logger.exception("Handler failed for room %s", room.room_id)
             reply = FALLBACK_REPLY
-        room.post_messages(reply)
+
+        try:
+            room.post_messages(reply)
+        except Exception:
+            # Never let a failed send (network blip, expired room, etc.)
+            # escape into speakeasypy's unprotected event loop and take
+            # down the whole bot.
+            logger.exception("Failed to post a reply to room %s", room.room_id)
 
     connection.client.register_callback(_on_message, EventType.MESSAGE)
     connection.client.start_listening()
