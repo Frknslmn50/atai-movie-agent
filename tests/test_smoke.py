@@ -4,20 +4,32 @@ Real Stage 1 test cases (course example questions/SPARQL queries) live in
 tests/test_kg_sparql.py.
 """
 
-from config.settings import load_settings
+import pytest
+
+from config.settings import MissingSettingError, load_settings
 
 
 def test_load_settings_returns_settings_object():
-    """`load_settings` should always return a `Settings` instance.
-
-    Missing `.env` values just become empty strings at this stage;
-    validation is left as a TODO in `config.settings`.
-    """
+    """With a fully-populated .env (the dev setup's real state), this
+    should return a proper Settings instance with every field filled in."""
     settings = load_settings()
-    assert hasattr(settings, "speakeasy_url")
-    assert hasattr(settings, "bot_username")
-    assert hasattr(settings, "bot_password")
-    assert hasattr(settings, "data_dir")
+    assert settings.speakeasy_url
+    assert settings.bot_username
+    assert settings.bot_password
+    assert settings.data_dir
+
+
+def test_load_settings_raises_when_a_required_value_is_missing(monkeypatch):
+    """A missing/empty required .env value should fail fast and clearly,
+    rather than silently becoming "" and causing a confusing error deep in
+    some other module later (this happened for real with DATA_DIR)."""
+    monkeypatch.setenv("SPEAKEASY_URL", "https://example.invalid")
+    monkeypatch.setenv("BOT_USERNAME", "test-bot")
+    monkeypatch.setenv("BOT_PASSWORD", "test-password")
+    monkeypatch.delenv("DATA_DIR", raising=False)
+
+    with pytest.raises(MissingSettingError, match="DATA_DIR"):
+        load_settings()
 
 
 def test_modules_import_cleanly():

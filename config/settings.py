@@ -11,6 +11,14 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Maps each Settings field to the .env variable name it comes from.
+_REQUIRED_ENV_VARS = {
+    "speakeasy_url": "SPEAKEASY_URL",
+    "bot_username": "BOT_USERNAME",
+    "bot_password": "BOT_PASSWORD",
+    "data_dir": "DATA_DIR",
+}
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -22,15 +30,31 @@ class Settings:
     data_dir: str
 
 
+class MissingSettingError(RuntimeError):
+    """Raised when a required `.env` variable is missing or empty."""
+
+
 def load_settings() -> Settings:
     """Read settings from the environment (populated from `.env`).
 
-    TODO: add validation/error handling for missing or empty variables
-    once the bot actually needs to fail fast on misconfiguration.
+    Raises:
+        MissingSettingError: if any required variable is missing/empty --
+            fails fast with a clear message rather than letting downstream
+            code (e.g. rdflib trying to open an empty DATA_DIR path) fail
+            with a confusing, unrelated-looking error.
     """
-    return Settings(
-        speakeasy_url=os.getenv("SPEAKEASY_URL", ""),
-        bot_username=os.getenv("BOT_USERNAME", ""),
-        bot_password=os.getenv("BOT_PASSWORD", ""),
-        data_dir=os.getenv("DATA_DIR", ""),
-    )
+    values = {
+        field: os.getenv(env_name, "") for field, env_name in _REQUIRED_ENV_VARS.items()
+    }
+
+    missing = [
+        env_name for field, env_name in _REQUIRED_ENV_VARS.items() if not values[field]
+    ]
+    if missing:
+        raise MissingSettingError(
+            "Missing required .env value(s): "
+            + ", ".join(missing)
+            + ". Copy .env.example to .env and fill them in."
+        )
+
+    return Settings(**values)
