@@ -10,12 +10,33 @@
   test.
 """
 
+import time
+
 import pytest
 from rdflib import Graph
 
 from config.settings import load_settings
 from kg.graph import load_graph
-from kg.sparql import NOT_SPARQL_REPLY, InvalidSparqlQueryError, answer, format_answer, run_query
+from kg.sparql import (
+    NOT_SPARQL_REPLY,
+    TIMEOUT_REPLY,
+    InvalidSparqlQueryError,
+    QueryResult,
+    SparqlTimeoutError,
+    _extract_query,
+    answer,
+    format_answer,
+    run_query,
+)
+
+
+class _SlowGraph:
+    """Duck-typed stand-in for rdflib.Graph whose query() never returns in time."""
+
+    def query(self, query):
+        time.sleep(0.5)
+        return []
+
 
 ATOMIC_CAFE_QUERY = """
 PREFIX ddis: <http://ddis.ch/atai/>
@@ -63,6 +84,99 @@ def test_format_answer_does_not_assume_a_fixed_variable_name():
         '{ ?s <http://example.org/label> ?somethingElse }',
     )
     assert format_answer(results) == "Hello"
+
+
+def test_format_answer_handles_ask_queries():
+    """Regression test for a live bug: an ASK query's result iterates as a
+    raw list of bools ([True]/[False]), so treating it like a SELECT
+    result crashed with "'bool' object is not subscriptable". ASK needs
+    its own Yes./No. formatting."""
+    graph = Graph()
+    graph.parse(
+        data='<http://example.org/x> <http://www.w3.org/2000/01/rdf-schema#label> "Arrival" .',
+        format="nt",
+    )
+    rdfs_label = "<http://www.w3.org/2000/01/rdf-schema#label>"
+
+    true_result = run_query(graph, f'ASK {{ <http://example.org/x> {rdfs_label} "Arrival" }}')
+    assert format_answer(true_result) == "Yes."
+
+    false_result = run_query(graph, f'ASK {{ <http://example.org/x> {rdfs_label} "Nope" }}')
+    assert format_answer(false_result) == "No."
+
+
+def test_format_answer_handles_ask_with_no_rows_defensively():
+    """rdflib always returns exactly one bool for a real ASK query, but
+    format_answer should degrade gracefully rather than crash if that
+    ever isn't the case."""
+    empty_ask_result = QueryResult(query_type="ASK", rows=[])
+    assert format_answer(empty_ask_result) == "I couldn't find an answer to that."
+
+
+def test_answer_handles_ask_query_end_to_end():
+    graph = Graph()
+    graph.parse(
+        data='<http://example.org/x> <http://www.w3.org/2000/01/rdf-schema#label> "Arrival" .',
+        format="nt",
+    )
+    reply = answer(
+        graph,
+        'PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> ASK { ?x rdfs:label "Arrival" }',
+    )
+    assert reply == "Yes."
+
+
+def test_extract_query_finds_query_after_greeting():
+    message = 'Hi\nSELECT ?x WHERE { ?x <http://example.org/label> "Hello" }'
+    extracted = _extract_query(message)
+    assert extracted == 'SELECT ?x WHERE { ?x <http://example.org/label> "Hello" }'
+
+
+def test_extract_query_finds_query_with_leading_prefix_after_chatter():
+    message = (
+        "Hey, can you give me the result of this query "
+        "PREFIX ex: <http://example.org/> "
+        "SELECT ?x WHERE { ?x ex:label ?y }"
+    )
+    extracted = _extract_query(message)
+    assert extracted.startswith("PREFIX ex:")
+
+
+def test_extract_query_ignores_conversational_use_of_query_keywords():
+    """"select"/"ask"/etc. used as ordinary English words must not trigger
+    a (bogus) extraction -- they're not followed by SPARQL-shaped syntax."""
+    assert _extract_query("Can you select a good movie for me?") is None
+    assert _extract_query("Can I ask you something?") is None
+    assert _extract_query("Hello") is None
+
+
+def test_answer_handles_a_query_wrapped_in_conversational_text():
+    """A message like 'Hey, can you give me the result of this query
+    [QUERY]' should still be answered, not rejected as non-SPARQL."""
+    graph = Graph()
+    graph.parse(
+        data='<http://example.org/x> <http://example.org/label> "Hello" .',
+        format="nt",
+    )
+    message = (
+        "Hey, can you give me the result of this query "
+        "SELECT ?y WHERE { ?x <http://example.org/label> ?y }"
+    )
+    assert answer(graph, message) == "Hello"
+
+
+def test_run_query_raises_on_timeout():
+    """A query that doesn't finish within `timeout` should raise, not hang
+    the caller -- one slow query must not block replies to every room."""
+    with pytest.raises(SparqlTimeoutError):
+        run_query(_SlowGraph(), "irrelevant -- _SlowGraph.query() ignores it", timeout=0.05)
+
+
+def test_answer_returns_friendly_message_on_timeout():
+    """Uses a short explicit timeout rather than the real ~15s default, so
+    this test stays fast."""
+    reply = answer(_SlowGraph(), "irrelevant -- _SlowGraph.query() ignores it", timeout=0.05)
+    assert reply == TIMEOUT_REPLY
 
 
 @pytest.fixture(scope="module")
