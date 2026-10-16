@@ -14,3 +14,6 @@ speakeasypy @ git+https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Li
 # For loading dataset/graph.nt (RDF/N-Triples) and running SPARQL queries.
 # This is the library the course's own RDFLib tutorial teaches.
 rdflib==7.6.0
+
+# Typo-tolerant entity linking against the graph's rdfs:label values (Stage 2).
+rapidfuzz==3.14.6

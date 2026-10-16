@@ -1,0 +1,382 @@
+"""Question parser: natural-language question -> structured `Intent`.
+
+Pipeline:
+1. Mask entity mentions that must not be split by cue matching (quoted
+   strings; capitalised n-grams that exactly match a graph label, so the
+   "Star" in "Star Wars" is not read as the *star in* relation).
+2. Scan for relation cues and modifiers (`nlq.relations.Lexicon`). The text
+   between them are "segments" that contain the entity mentions.
+3. Pair each relation cue with its entity mention, link mentions to graph
+   entities (fuzzy, typo tolerant) and decide each relation's direction from
+   the graph itself: "who directed X" and "what did X direct" both resolve by
+   checking whether the linked entity is the subject or the object of the
+   property.
+4. Assemble a `Lookup`, `Search` or `Ask` intent.
+"""
+
+import re
+from dataclasses import dataclass
+
+from rdflib import Graph, URIRef
+
+from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity
+from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
+from nlq.relations import FILM_PROPS, Lexicon, _p
+
+FILLERS = frozenset(
+    """
+    who whom whose what which when where how many much is are was were be been
+    did do does done has have had having the a an of in on at by for to from
+    that this those these there me tell give list name show find get please
+    also and or with about it its his her their s as are can could would
+    movie movies film films one ones all every any some other than
+    i you we they he she
+    """.split()
+)
+_YES_NO_STARTERS = frozenset(
+    "is are was were did does do has have had can could".split()
+)
+_SMALL_WORDS = frozenset("of the and in a an on at for to de la le vs and".split())
+_QUESTION_WORDS = frozenset("who whom whose what which when where how why".split())
+
+_QUOTE_RE = re.compile(r"[\"“”]([^\"“”]+)[\"“”]|(?<!\w)['‘]([^'‘’]+)['’](?!\w)")
+_EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
+
+# Property priority for inferring what an unlabeled entity ("comedy films")
+# means as a constraint on films.
+_LINK_PROPS = [_p(n) for n in "P136 P495 P364 P57 P58 P161 P162 P86 P272 P750 P840 P915 P921".split()]
+
+
+def _mask(question: str, index: EntityIndex, graph: Graph) -> tuple[str, dict[str, str]]:
+    """Replace quoted strings and exact-match capitalised titles by placeholders."""
+    protected: dict[str, str] = {}
+
+    def quote(m: re.Match) -> str:
+        token = f"qzent{len(protected)}z"
+        protected[token] = m.group(1) or m.group(2)
+        return f" {token} "
+
+    text = _QUOTE_RE.sub(quote, question)
+    tokens = text.split()
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        replaced = False
+        first = tokens[i].strip(_EDGE_PUNCT)
+        starts_title = (
+            first[:1].isupper() or first[:1].isdigit()
+        ) and first.lower() not in _QUESTION_WORDS
+        if starts_title:
+            for j in range(min(len(tokens), i + 8), i + 1, -1):
+                span = [t.strip(_EDGE_PUNCT) for t in tokens[i:j]]
+                inner_ok = all(
+                    w[:1].isupper() or w[:1].isdigit() or w.lower() in _SMALL_WORDS
+                    for w in span
+                )
+                last_small = span[-1].lower() in _SMALL_WORDS
+                if inner_ok and not last_small and index.has_exact(" ".join(span)):
+                    token = f"qzent{len(protected)}z"
+                    protected[token] = " ".join(span)
+                    trailing = tokens[j - 1][len(tokens[j - 1].rstrip(_EDGE_PUNCT)) :]
+                    out.append(token + trailing)
+                    i = j
+                    replaced = True
+                    break
+        if (
+            not replaced
+            and i > 0
+            and first[:1].isupper()
+            and first.lower() in FILLERS
+            and _is_film(index, graph, first)
+        ):
+            # Filler-like title in mid-sentence ("Who directed Her?").
+            token = f"qzent{len(protected)}z"
+            protected[token] = first
+            out.append(token + tokens[i][len(tokens[i].rstrip(_EDGE_PUNCT)) :])
+            i += 1
+            replaced = True
+        if not replaced:
+            out.append(tokens[i])
+            i += 1
+    return " ".join(out), protected
+
+
+def _clean_tokens(segment: str) -> list[str]:
+    tokens = []
+    for raw in segment.split():
+        tok = raw.strip(_EDGE_PUNCT)
+        if tok.lower().endswith(("'s", "’s")):
+            tok = tok[:-2]
+        if tok:
+            tokens.append(tok)
+    return tokens
+
+
+def _singular_variants(span: str) -> list[str]:
+    head, _, last = span.rpartition(" ")
+    variants = []
+    if last.endswith("ies"):
+        variants.append(last[:-3] + "y")
+    if last.endswith("es"):
+        variants.append(last[:-2])
+    if last.endswith("s"):
+        variants.append(last[:-1])
+    return [f"{head} {v}".strip() for v in variants]
+
+
+def _is_film(index: EntityIndex, graph: Graph, span: str) -> bool:
+    return any((c, INSTANCE_OF, FILM) in graph for c in index.candidates(span))
+
+
+def extract_mention(
+    segment: str, index: EntityIndex, protected: dict[str, str] | None = None
+) -> str | None:
+    """The entity mention inside `segment`, or None if it is only filler words.
+
+    Prefers the longest sub-span (with only filler words trimmed off its
+    edges) that exactly matches a graph label. A span made only of filler
+    words ("movies") is never a mention here; filler-like titles such as
+    "Her" are protected earlier, in `_mask`. Otherwise returns the trimmed
+    text so the caller can fuzzy-match it (typos).
+    """
+    raw_tokens = _clean_tokens(segment)
+    protected = protected or {}
+    tokens = [protected.get(t, t) for t in raw_tokens]  # masked titles back
+    n = len(tokens)
+    is_filler = [t.lower() in FILLERS for t in raw_tokens]
+    prefix_ok = [all(is_filler[:i]) for i in range(n + 1)]
+    suffix_ok = [all(is_filler[j:]) for j in range(n + 1)]
+
+    for i in range(n):
+        if not prefix_ok[i]:
+            break
+        for j in range(n, i, -1):
+            if not suffix_ok[j]:
+                continue
+            span = " ".join(tokens[i:j])
+            if not all(is_filler[i:j]):
+                if index.has_exact(span):
+                    return span
+                if any(index.has_exact(v) for v in _singular_variants(span)):
+                    return span
+
+    content = [k for k, f in enumerate(is_filler) if not f]
+    if not content:
+        return None
+    return " ".join(tokens[content[0] : content[-1] + 1])
+
+
+def _link(
+    surface: str, index: EntityIndex, graph: Graph, hints: set[URIRef]
+) -> URIRef | None:
+    """Link a mention (trying singular variants) to an entity."""
+    attempts = [surface] + _singular_variants(surface)
+    for attempt in attempts:
+        if index.has_exact(attempt):
+            return link_entity(attempt, index, graph, hints)
+    return link_entity(surface, index, graph, hints)
+
+
+@dataclass
+class _Group:
+    cues: list[tuple[URIRef, ...]]
+    mention: str | None
+    other: str | None
+    negated: bool
+
+
+def _build_groups(
+    items: list[tuple], index: EntityIndex, protected: dict[str, str], yes_no: bool
+) -> tuple[list[_Group], list[tuple[str, bool]]]:
+    """Pair relation cues with mentions. Returns (groups, cue-less mentions)."""
+    tokens: list[tuple] = []
+    for item in items:
+        if item[0] == "S":
+            mention = extract_mention(item[1], index, protected)
+            if mention:
+                tokens.append(("S", mention))
+        else:
+            if item[0] == "C" and tokens and tokens[-1] == item:
+                continue  # "wrote the screenplay": one relation, two cue words
+            tokens.append(item)
+
+    groups: list[_Group] = []
+    loose: list[tuple[str, bool]] = []
+    pending: list[tuple[str, bool]] = []
+    neg = False
+    i = 0
+    while i < len(tokens):
+        kind = tokens[i][0]
+        if kind == "N":
+            neg = True
+            i += 1
+        elif kind == "C":
+            cues = [tokens[i][1]]
+            j = i + 1
+            while j < len(tokens) and tokens[j][0] == "C":
+                cues.append(tokens[j][1])
+                j += 1
+            mention = other = None
+            if j < len(tokens) and tokens[j][0] == "S":
+                mention = tokens[j][1]
+                j += 1
+                if yes_no and pending:
+                    other = pending.pop()[0]
+            elif pending:
+                mention = pending.pop()[0]
+            if mention:
+                groups.append(_Group(cues, mention, other, neg))
+            neg = False
+            i = j
+        else:
+            pending.append((tokens[i][1], neg))
+            neg = False
+            i += 1
+    loose.extend(pending)
+    return groups, loose
+
+
+def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
+    """Pick a concrete property and direction per cue by looking at the graph."""
+    frontier = {entity}
+    hops: list[Hop] = []
+    for pos, alternatives in enumerate(reversed(cues)):
+        chosen = None
+        for prop in alternatives:
+            nxt = {o for node in frontier for o in graph.objects(node, prop)}
+            if nxt:
+                chosen, frontier = Hop(prop), nxt
+                break
+        if chosen is None and pos == 0:
+            for prop in alternatives:
+                if next(graph.subjects(prop, entity), None) is not None:
+                    chosen = Hop(prop, inverse=True)
+                    break
+        if chosen is None:
+            hops.append(Hop(alternatives[0]))
+            break
+        hops.append(chosen)
+    return hops
+
+
+def _link_generic(
+    surface: str, index: EntityIndex, graph: Graph
+) -> tuple[URIRef, URIRef] | None:
+    """Link a cue-less mention ("comedies") to (entity, film property).
+
+    Tries singular and "<x> film" variants; keeps the first candidate that
+    some film property actually points at.
+    """
+    attempts = [surface] + _singular_variants(surface)
+    attempts += [f"{a} film" for a in list(attempts)]
+    for attempt in attempts:
+        for entity in index.candidates(attempt):
+            prop = _infer_constraint_prop(graph, entity)
+            if prop is not None:
+                return entity, prop
+    return None
+
+
+def _infer_constraint_prop(graph: Graph, entity: URIRef) -> URIRef | None:
+    """For a cue-less mention ("comedy films"): which film property points at it?"""
+    best, best_count = None, 0
+    for prop in _LINK_PROPS:
+        count = sum(1 for _ in graph.subjects(prop, entity))
+        if count > best_count:
+            best, best_count = prop, count
+    return best
+
+
+def parse_question(
+    question: str, graph: Graph, index: EntityIndex, lexicon: Lexicon
+) -> Intent | None:
+    """Parse `question` into an intent, or None if it can't be understood."""
+    masked, protected = _mask(question, index, graph)
+    low = masked.lower()
+    spans = lexicon.scan(low)
+
+    items: list[tuple] = []
+    count = False
+    sort = None
+    limit = None
+    years: list[tuple[str, int]] = []
+    pos = 0
+    for span in spans:
+        items.append(("S", low[pos : span.start]))
+        pos = span.end
+        if span.kind == "cue":
+            items.append(("C", span.payload))
+        elif span.kind == "neg":
+            items.append(("N",))
+        elif span.kind == "count":
+            count = True
+        elif span.kind == "sort":
+            sort = span.payload
+        elif span.kind == "limit":
+            limit = span.payload
+        elif span.kind == "year":
+            years.extend(span.payload)
+    items.append(("S", low[pos:]))
+
+    first_word = low.split()[0] if low.split() else ""
+    yes_no = first_word in _YES_NO_STARTERS
+    groups, loose = _build_groups(items, index, protected, yes_no)
+
+    resolved: list[tuple[URIRef, list[Hop], bool]] = []
+    for group in groups:
+        hints = set(group.cues[-1])
+        entity = _link(group.mention, index, graph, hints)
+        if entity is None:
+            return None
+        if yes_no and group.other and len(group.cues) == 1:
+            other = _link(group.other, index, graph, hints)
+            if other is not None:
+                return _ask(graph, entity, other, group.cues[0])
+        resolved.append((entity, _resolve_hops(graph, entity, group.cues), group.negated))
+
+    constraints: list[Constraint] = []
+    for surface, negated in loose:
+        found = _link_generic(surface, index, graph)
+        if found is None:
+            return None
+        constraints.append(Constraint(found[1], found[0], negated))
+
+    modifiers = bool(count or sort or limit or years)
+    single_lookup = (
+        len(resolved) == 1
+        and not constraints
+        and not resolved[0][2]
+        and not any(h.inverse for h in resolved[0][1])
+        and not sort
+        and not years
+        and not (count and resolved[0][1][0].inverse)
+    )
+    if single_lookup:
+        entity, hops, _ = resolved[0]
+        return Lookup(entity, hops, count=count)  # hops are entity-first
+
+    for entity, hops, negated in resolved:
+        if len(hops) != 1 or not hops[0].inverse:
+            return None  # chained / subject-side relations only make sense alone
+        constraints.append(Constraint(hops[0].prop, entity, negated))
+    if not constraints and not modifiers:
+        return None
+
+    film_only = (
+        bool(sort or count or years)
+        or any(c.prop in FILM_PROPS for c in constraints)
+        or bool(re.search(r"\b(movie|film)s?\b", low))
+    )
+    if sort and limit is None:
+        limit = 1
+    return Search(constraints, film_only, count, sort, limit, years)
+
+
+def _ask(graph: Graph, a: URIRef, b: URIRef, alternatives: tuple[URIRef, ...]) -> Ask:
+    """Yes/no: test both orientations; default to (a prop b) if none holds."""
+    for prop in alternatives:
+        if (a, prop, b) in graph:
+            return Ask(a, prop, b)
+        if (b, prop, a) in graph:
+            return Ask(b, prop, a)
+    return Ask(a, alternatives[0], b)
