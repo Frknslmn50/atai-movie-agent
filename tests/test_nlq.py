@@ -1,0 +1,191 @@
+"""Tests for the Stage 2 natural-language question answering (`nlq/`).
+
+Fast tests run against a small synthetic graph; the slow tests run the
+course's example questions and the Stage 1 grading questions (rephrased in
+natural language) against the real knowledge graph.
+"""
+
+import pytest
+from rdflib import Graph, Literal, URIRef
+from rdflib.namespace import RDFS, XSD
+
+from config.settings import load_settings
+from kg.graph import load_graph
+from nlq.entities import build_entity_index, normalize
+from nlq.nlq import NlqEngine, answer, build_engine
+
+WD = "http://www.wikidata.org/entity/"
+WDT = "http://www.wikidata.org/prop/direct/"
+
+
+def _e(qid: str) -> URIRef:
+    return URIRef(WD + qid)
+
+
+def _p(pid: str) -> URIRef:
+    return URIRef(WDT + pid)
+
+
+def _add(g: Graph, s: URIRef, p: URIRef, o) -> None:
+    g.add((s, p, o))
+
+
+def _label(g: Graph, s: URIRef, text: str) -> None:
+    g.add((s, RDFS.label, Literal(text)))
+
+
+@pytest.fixture(scope="module")
+def engine() -> NlqEngine:
+    """Tiny graph: Nolan films (one new, one old), a Gerwig film, a genre."""
+    g = Graph()
+    film = _e("Q11424")
+    _label(g, film, "film")
+    for qid, title, director, date, genre in [
+        ("Q1", "Inception", "Q10", "2010-07-16", "Q20"),
+        ("Q2", "Dunkirk", "Q10", "2017-07-21", "Q21"),
+        ("Q3", "Following", "Q10", "1998-09-12", "Q21"),
+        ("Q4", "Barbie", "Q11", "2023-07-21", "Q22"),
+        ("Q5", "Star Wars", "Q12", "1977-05-25", "Q20"),
+    ]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), film)
+        _add(g, _e(qid), _p("P57"), _e(director))
+        _add(g, _e(qid), _p("P136"), _e(genre))
+        _add(g, _e(qid), _p("P577"), Literal(date, datatype=XSD.date))
+    _label(g, _e("Q10"), "Christopher Nolan")
+    _label(g, _e("Q11"), "Greta Gerwig")
+    _label(g, _e("Q12"), "George Lucas")
+    _label(g, _e("Q20"), "science fiction film")
+    _label(g, _e("Q21"), "war film")
+    _label(g, _e("Q22"), "comedy film")
+    _label(g, _e("Q58"), "Wrote")  # a decoy label must not confuse cue matching
+    _add(g, _e("Q1"), _p("P58"), _e("Q10"))
+    _add(g, _e("Q10"), _p("P27"), _e("Q30"))
+    _label(g, _e("Q30"), "United Kingdom")
+    for pid, text in [("P57", "director"), ("P136", "genre"), ("P577", "publication date")]:
+        _label(g, _p(pid), text)
+    return build_engine(g)
+
+
+def test_normalize_strips_accents_case_and_punctuation():
+    assert normalize("  Amélie: The   Film! ") == "amelie the film"
+
+
+def test_entity_index_exact_and_without_leading_the():
+    g = Graph()
+    _label(g, _e("Q1"), "The Hunt")
+    index = build_entity_index(g)
+    assert index.candidates("the hunt") == [_e("Q1")]
+    assert index.candidates("Hunt") == [_e("Q1")]
+
+
+def test_forward_lookup(engine):
+    assert answer(engine, "Who directed Inception?") == "Christopher Nolan"
+
+
+def test_forward_lookup_with_noun_phrasing(engine):
+    assert answer(engine, "Who is the director of Inception?") == "Christopher Nolan"
+
+
+def test_typo_in_title_is_tolerated(engine):
+    assert answer(engine, "Who directed Inceptoin?") == "Christopher Nolan"
+
+
+def test_quoted_title(engine):
+    assert answer(engine, 'Who directed the movie "Dunkirk"?') == "Christopher Nolan"
+
+
+def test_inverse_relation_lists_all_entities(engine):
+    reply = answer(engine, "Which movies were directed by Christopher Nolan?")
+    assert {"Inception", "Dunkirk", "Following"} <= set(
+        reply.replace(", and ", ", ").replace(" and ", ", ").split(", ")
+    )
+
+
+def test_inverse_relation_other_phrasing(engine):
+    assert answer(engine, "What films did Greta Gerwig direct?") == "Barbie"
+
+
+def test_count(engine):
+    assert answer(engine, "How many movies did Christopher Nolan direct?") == "3"
+
+
+def test_superlative_earliest(engine):
+    assert answer(engine, "What is the earliest film?") == "Star Wars"
+
+
+def test_superlative_latest_with_constraint(engine):
+    assert answer(engine, "What is the latest film directed by Christopher Nolan?") == "Dunkirk"
+
+
+def test_year_filter(engine):
+    reply = answer(engine, "Which movies directed by Christopher Nolan were released after 2000?")
+    assert "Inception" in reply and "Dunkirk" in reply and "Following" not in reply
+
+
+def test_negation(engine):
+    reply = answer(engine, "Which films directed by Christopher Nolan are not war films?")
+    assert reply == "Inception"
+
+
+def test_date_answer_is_plain_iso(engine):
+    assert answer(engine, "When was Dunkirk released?") == "2017-07-21"
+
+
+def test_chained_relations(engine):
+    assert answer(engine, "What is the nationality of the screenwriter of Inception?") == (
+        "United Kingdom"
+    )
+
+
+def test_cue_word_inside_title_is_not_a_relation(engine):
+    assert answer(engine, "Who directed Star Wars?") == "George Lucas"
+
+
+def test_yes_no_questions(engine):
+    assert answer(engine, "Did Christopher Nolan direct Inception?") == "Yes."
+    assert answer(engine, "Did Greta Gerwig direct Inception?") == "No."
+
+
+def test_gibberish_gets_friendly_reply_not_exception(engine):
+    reply = answer(engine, "asdf qwer zxcv")
+    assert "couldn't" in reply or "Sorry" in reply
+
+
+@pytest.fixture(scope="module")
+def real_engine() -> NlqEngine:
+    return build_engine(load_graph(load_settings()))
+
+
+# (question, substrings that must all appear in the reply)
+REAL_CASES = [
+    # Course slide examples
+    ("Who wrote the screenplay for 'The Handmaiden'?", ["Jeong Seo-kyeong", "Park Chan-wook"]),
+    ("What are the countries of origin of 'Interstellar'?", ["United States", "United Kingdom"]),
+    ("When did the movie 'Manchester by the Sea' come out?", ["2016-01-23"]),
+    ("Who directed the movie Inception?", ["Christopher Nolan"]),
+    # Stage 1 grading questions, in natural language
+    ("Who is the director of Get Out?", ["Jordan Peele"]),
+    ("What is the genre of The Hunt?", ["drama film"]),
+    ("When was Another Round released?", ["2020-09-24"]),
+    ("What is the IMDb ID of Moonlight?", ["tt4975722"]),
+    ("Who produced Her?", ["Megan Ellison", "Vincent Landay", "Spike Jonze"]),
+    ("How many movies did Greta Gerwig direct?", ["3"]),
+    (
+        "Which movies did Asghar Farhadi direct?",
+        ["A Separation", "The Salesman", "About Elly", "The Past"],
+    ),
+    ("What is the nationality of the screenwriter of Darkest Hour?", ["New Zealand"]),
+    ("What is the earliest film?", ["Vie et Passion du Christ"]),
+    ("What is the lowest rated movie?", ["SpaceCamp 2"]),
+    # Typos
+    ("Who directed Insde Out?", ["Pete Docter"]),
+]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("question,expected", REAL_CASES)
+def test_real_graph_questions(real_engine, question, expected):
+    reply = answer(real_engine, question)
+    for fragment in expected:
+        assert fragment in reply, f"{question!r} -> {reply!r}"

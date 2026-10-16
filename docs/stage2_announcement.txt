@@ -1,0 +1,42 @@
+Dear students,
+
+ 
+
+I would like to share some information regarding the second assignment. This is mostly a summary from questions we have been getting and we believe everyone can benefit from the answers.
+
+ 
+
+TYPES OF FACTUAL QUESTIONS
+
+Not all entities (e.g. movie names) will appear in quotation marks
+Be prepared for misspellings and small typos, however no vague descriptions will be asked (e.g. “Insde Out” is in scope but not “the movie with the characters that represent emotions”)
+No question will require more than 10 entities as answers. Please provide the full list of entities that results from your SPARQL queries
+Forward and inverse relations are valid (“Who is the director of X ?”or “Who was X directed by?”)
+Simple negation in the questions is in scope
+The queries might require aggregation and sorting. Filtering might also be needed depending on your query construction.
+ 
+
+CODE SUBMISSION
+
+Check the update instructions in main.py
+If your implementation required to be run with GPU, please add #GPU_REQUIRED at the beginning of your script
+Credentials should be provided in the main script, not in os or an .env file. This is generally bad practice but is needed due to Nuvolos limitations
+The easiest setup includes setting all your packages on the base environment, any other setup might be available if you reach out to us
+Your bots will have 3 minutes to setup before the first question is asked
+Each question has a timeout of 1 minute, a fast response takes less than 3 seconds
+ 
+
+PRESENTATION SUBMISSION
+
+All teams must deliver slides for this assignment
+The teams selected for presentation in class are announced on the spot
+There will be presentations on October 21st, after the GenAI lecture
+ 
+
+Additionally, I would like to remind you that the OLAT forum is not just a means to communicate with the TAs but also with your fellow students. You can ask there questions regarding your current challenges and how others approached it.
+
+ 
+
+Best of luck on your assignment and see you next Wednesday!
+
+Selene

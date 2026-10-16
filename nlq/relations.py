@@ -1,0 +1,244 @@
+"""Relation lexicon: phrases in a question -> knowledge-graph properties.
+
+Besides relation cues ("directed by", "release date") this also recognises
+the other question modifiers the course announcement lists: superlatives /
+sorting, counting, negation and year filters. `Lexicon.scan` finds all of
+them in a question as non-overlapping spans.
+
+Relation cues map to a tuple of *alternative* properties (e.g. "country"
+means country of origin for a film but citizenship for a person); the
+parser picks whichever alternative the graph actually has for the entity.
+"""
+
+import re
+from dataclasses import dataclass
+
+from rdflib import Graph, URIRef
+from rdflib.namespace import RDFS
+
+from nlq.entities import normalize
+
+WDT = "http://www.wikidata.org/prop/direct/"
+DDIS_RATING = URIRef("http://ddis.ch/atai/rating")
+
+
+def _p(pid: str) -> URIRef:
+    return URIRef(WDT + pid)
+
+
+P_DIRECTOR = _p("P57")
+P_SCREENWRITER = _p("P58")
+P_PRODUCER = _p("P162")
+P_CAST = _p("P161")
+P_GENRE = _p("P136")
+P_DATE = _p("P577")
+P_ORIGIN = _p("P495")
+P_CITIZEN = _p("P27")
+P_LANGUAGE = _p("P364")
+P_BOX_OFFICE = _p("P2142")
+
+# Properties whose subject is a film: searches over them are limited to films.
+FILM_PROPS = {
+    _p(n)
+    for n in (
+        "P57 P58 P162 P161 P136 P495 P364 P86 P344 P1040 P272 P750 "
+        "P840 P915 P577 P2142 P921"
+    ).split()
+} | {DDIS_RATING}
+
+# (alternative properties, phrases/regexes). Longest phrase wins on overlap.
+_RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
+    ((P_DIRECTOR,), ["directed by", "directors?", "directed", "directing", "directs?"]),
+    (
+        (P_SCREENWRITER,),
+        [
+            "written by", "screenplays?", "screenwriters?", "screen writers?",
+            "scriptwriters?", "writers?", "wrote", "written", "writes?",
+        ],
+    ),
+    ((P_PRODUCER,), ["produced by", "producers?", "produced", "produces?"]),
+    (
+        (P_CAST,),
+        [
+            "starring", "starred in", "stars in", "star in", "starred", "stars?",
+            "acted in", "acts in", "act in", "actors?", "actresses", "actress",
+            "cast members?", "cast", "appear(?:ed|s)? in", "featuring",
+            "played in", "plays? in",
+        ],
+    ),
+    ((P_GENRE,), ["genres?", "kinds? of (?:movie|film)s?", "types? of (?:movie|film)s?"]),
+    (
+        (P_DATE,),
+        [
+            "release dates?", "released", "come out", "came out", "comes out",
+            "premiered?", "publication dates?", "published",
+        ],
+    ),
+    ((P_ORIGIN, P_CITIZEN, _p("P17")), ["countries", "country"]),
+    ((P_ORIGIN,), ["countries of origin", "country of origin", "origin countries"]),
+    (
+        (P_CITIZEN,),
+        [
+            "countr(?:y|ies) of citizenship", "nationality", "nationalities",
+            "citizenship", "citizens? of",
+        ],
+    ),
+    ((P_LANGUAGE, _p("P1412")), ["original languages?", "languages?"]),
+    ((_p("P345"),), ["imdb ids?", "imdb"]),
+    ((_p("P86"),), ["composed by", "composers?", "composed", "music by", "music", "score"]),
+    ((_p("P344"),), ["directors? of photography", "cinematograph(?:er|ers|y)"]),
+    ((_p("P1040"),), ["film editors?", "edited by", "editors?", "edited"]),
+    ((_p("P272"),), ["production compan(?:y|ies)", "studios?"]),
+    ((_p("P750"),), ["distributed by", "distributors?", "distributed"]),
+    ((_p("P840"),), ["narrative locations?", "set in", "takes? place in"]),
+    ((_p("P915"),), ["filming locations?", "filmed in", "shot in", "filmed", "shot"]),
+    ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won"]),
+    ((_p("P1411"),), ["nominated for", "nominations?"]),
+    ((P_BOX_OFFICE,), ["box office", "grossed"]),
+    ((_p("P19"),), ["place of birth", "born in", "birthplace", "born"]),
+    ((_p("P569"),), ["date of birth", "birthday"]),
+    ((_p("P20"),), ["place of death", "died in"]),
+    ((_p("P26"),), ["spouses?", "married to", "wife", "husband"]),
+    ((_p("P106"),), ["occupations?", "professions?"]),
+    ((_p("P21"),), ["gender", "sex"]),
+    ((_p("P69"),), ["educated at", "studied at", "alma mater", "universit(?:y|ies)"]),
+    ((DDIS_RATING,), ["ratings?", "rated"]),
+]
+
+# (regex, property, direction)
+_SORT_CUES: list[tuple[str, URIRef, str]] = [
+    (r"(?:highest|best|top)[ -]?rated|highest rating|top rating|best rating",
+     DDIS_RATING, "DESC"),
+    (r"(?:lowest|worst)[ -]?rated|lowest rating|worst rating", DDIS_RATING, "ASC"),
+    (r"best (?:film|movie)s?", DDIS_RATING, "DESC"),
+    (r"worst (?:film|movie)s?", DDIS_RATING, "ASC"),
+    (r"highest[ -]grossing|most successful|biggest box office", P_BOX_OFFICE, "DESC"),
+    (r"lowest[ -]grossing", P_BOX_OFFICE, "ASC"),
+    (r"earliest|oldest|first (?:released )?(?:film|movie)s?|first released",
+     P_DATE, "ASC"),
+    (r"latest|newest|most recent|last released|last (?:film|movie)s?",
+     P_DATE, "DESC"),
+]
+
+_NUMBER_WORDS = {
+    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+    "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+}
+_NUM = r"\d{1,2}|" + "|".join(_NUMBER_WORDS)
+_SUPERLATIVE = (
+    r"highest|best|top|lowest|worst|earliest|oldest|latest|newest|most recent"
+)
+_LIMIT_RE = re.compile(
+    rf"top\s+(?:{_NUM})\b|\b(?:{_NUM})\b(?=\s+(?:{_SUPERLATIVE}))"
+)
+_NEG_RE = re.compile(
+    r"(?<=\w)n['’]t\b|\bnot\b|\bwithout\b|\bexcept\b|\bexcluding\b"
+    r"|\bother than\b|\bnever\b"
+)
+_COUNT_RE = re.compile(r"\bhow many\b|\bnumber of\b|\bcount\b")
+_YEAR_RE = re.compile(
+    r"\b(after|since|before|prior to|until|in|from|during)\s+(?:the year\s+)?(\d{4})\b"
+)
+_DECADE_RE = re.compile(r"(?:in |from )?(?:the )?(\d{3})0'?s")
+_YEAR_OPS = {
+    "after": ">", "since": ">=", "before": "<", "prior to": "<",
+    "until": "<", "in": "=", "from": "=", "during": "=",
+}
+
+# Property labels too generic to be useful as free-standing cues.
+_LABEL_CUE_BLOCKLIST = {
+    "label", "country", "part of", "instance of", "image", "name", "title",
+    "series", "form of", "start time", "end time", "point in time", "location",
+    "participant", "follows", "followed by", "winner", "performer", "member of",
+    "subclass of", "described by source", "position held", "employer", "owned by",
+    "sibling", "child", "religion", "notable work", "present in work",
+}
+
+
+@dataclass(frozen=True)
+class Span:
+    """A recognised modifier or relation cue covering text[start:end]."""
+
+    start: int
+    end: int
+    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year"
+    payload: object = None
+    priority: int = 0
+
+
+def _compile(phrases: list[str]) -> re.Pattern:
+    ordered = sorted(phrases, key=len, reverse=True)
+    return re.compile(r"(?<!\w)(?:" + "|".join(ordered) + r")(?!\w)")
+
+
+class Lexicon:
+    """Compiled cue patterns, built once at startup."""
+
+    def __init__(self, graph: Graph | None = None) -> None:
+        self._cue_patterns = [
+            (props, _compile(phrases)) for props, phrases in _RELATION_CUES
+        ]
+        self._sort_patterns = [
+            (re.compile(r"(?<!\w)(?:" + rx + r")(?!\w)"), prop, direction)
+            for rx, prop, direction in _SORT_CUES
+        ]
+        self._label_cues = self._build_label_cues(graph) if graph is not None else None
+
+    @staticmethod
+    def _build_label_cues(graph: Graph) -> tuple[re.Pattern, dict[str, URIRef]]:
+        """Property labels from the graph as extra, lower-priority cues."""
+        labels: dict[str, URIRef] = {}
+        for prop, label in graph.subject_objects(RDFS.label):
+            if isinstance(prop, URIRef) and prop.startswith(WDT):
+                key = normalize(label)
+                if len(key) >= 5 and key not in _LABEL_CUE_BLOCKLIST:
+                    labels.setdefault(key, prop)
+        pattern = _compile([re.escape(k) for k in labels])
+        return pattern, labels
+
+    def scan(self, text: str) -> list[Span]:
+        """All non-overlapping cue/modifier spans in lowercase `text`."""
+        found: list[Span] = []
+        for rx, prop, direction in self._sort_patterns:
+            for m in rx.finditer(text):
+                found.append(Span(m.start(), m.end(), "sort", (prop, direction), 0))
+        for m in _LIMIT_RE.finditer(text):
+            found.append(Span(m.start(), m.end(), "limit", _parse_limit(m.group()), 0))
+        for m in _COUNT_RE.finditer(text):
+            found.append(Span(m.start(), m.end(), "count", None, 0))
+        for m in _NEG_RE.finditer(text):
+            found.append(Span(m.start(), m.end(), "neg", None, 0))
+        for m in _YEAR_RE.finditer(text):
+            payload = [(_YEAR_OPS[m.group(1)], int(m.group(2)))]
+            found.append(Span(m.start(), m.end(), "year", payload, 0))
+        for m in _DECADE_RE.finditer(text):
+            start = int(m.group(1)) * 10
+            found.append(Span(m.start(), m.end(), "year", [(">=", start), ("<", start + 10)], 0))
+        for props, rx in self._cue_patterns:
+            for m in rx.finditer(text):
+                found.append(Span(m.start(), m.end(), "cue", props, 1))
+        if self._label_cues is not None:
+            pattern, labels = self._label_cues
+            for m in pattern.finditer(text):
+                found.append(Span(m.start(), m.end(), "cue", (labels[m.group()],), 2))
+        return _resolve_overlaps(found)
+
+
+def _parse_limit(text: str) -> int:
+    for token in re.findall(r"\d+|[a-z]+", text):
+        if token.isdigit():
+            return int(token)
+        if token in _NUMBER_WORDS:
+            return _NUMBER_WORDS[token]
+    return 1
+
+
+def _resolve_overlaps(spans: list[Span]) -> list[Span]:
+    """Keep the leftmost, then longest, then highest-priority span at each point."""
+    spans = sorted(spans, key=lambda s: (s.start, -(s.end - s.start), s.priority))
+    kept: list[Span] = []
+    for span in spans:
+        if kept and span.start < kept[-1].end:
+            continue
+        kept.append(span)
+    return kept

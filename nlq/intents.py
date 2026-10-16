@@ -1,0 +1,64 @@
+"""Structured representation of a parsed question (input to the SPARQL builder)."""
+
+from dataclasses import dataclass, field
+
+from rdflib import URIRef
+
+
+@dataclass(frozen=True)
+class Hop:
+    """One relation step; `inverse` means the entity is the *object*."""
+
+    prop: URIRef
+    inverse: bool = False
+
+
+@dataclass
+class Lookup:
+    """Follow `hops` from a known entity and return what's at the end.
+
+    "Who directed Inception?" -> Lookup(Inception, [P57]).
+    "Nationality of the writer of X" -> Lookup(X, [P58, P27]).
+    """
+
+    entity: URIRef
+    hops: list[Hop]
+    count: bool = False
+
+
+@dataclass(frozen=True)
+class Constraint:
+    """`?s <prop> <entity>` (or its negation) on the searched subject `?s`."""
+
+    prop: URIRef
+    entity: URIRef
+    negated: bool = False
+
+
+@dataclass
+class Search:
+    """Find subjects (usually films) satisfying constraints.
+
+    "Which movies did Greta Gerwig direct?" -> one constraint.
+    "How many ..." -> `count`. "Earliest film ..." -> `sort`/`limit`.
+    `years` holds (operator, year) filters on the release date.
+    """
+
+    constraints: list[Constraint] = field(default_factory=list)
+    film_only: bool = True
+    count: bool = False
+    sort: tuple[URIRef, str] | None = None
+    limit: int | None = None
+    years: list[tuple[str, int]] = field(default_factory=list)
+
+
+@dataclass
+class Ask:
+    """Yes/no question: does `<subject> <prop> <object>` hold?"""
+
+    subject: URIRef
+    prop: URIRef
+    object: URIRef
+
+
+Intent = Lookup | Search | Ask

@@ -1,0 +1,274 @@
+Chat: PlatinumBouncingSanta
+Room ID: de6dd72e-0797-49d7-903c-498fbcd19667
+
+=== Feedback ===
+
+Your chatbot could not run in the automated grading environment because it retrieves credentials from environment variables. Nuvolos currently does not support passing these environment variables to the automated grading environment. For the next evaluation, please define the credentials directly in your `main.py` file
+
+We tested your chatbot individually and confirmed that it is working correctly.
+
+=== Conversation ===
+[11:10:18] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?directorLabel ?directorItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Get Out" .
+  ?movieItem wdt:P57 ?directorItem .
+  ?directorItem rdfs:label ?directorLabel .
+}
+[11:11:19] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?genreLabel ?genreItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "The Hunt" .
+  ?movieItem wdt:P136 ?genreItem .
+  ?genreItem rdfs:label ?genreLabel .
+}
+[11:12:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?value WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Another Round" .
+  ?movieItem wdt:P577 ?value .
+}
+[11:13:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?value WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Moonlight" .
+  ?movieItem wdt:P345 ?value .
+}
+[11:14:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?producerLabel ?producerItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Her" .
+  ?movieItem wdt:P162 ?producerItem .
+  ?producerItem rdfs:label ?producerLabel .
+}
+[11:15:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT (COUNT(DISTINCT ?movieItem) AS ?count) WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem wdt:P57 ?directorItem .
+  ?directorItem rdfs:label "Greta Gerwig" .
+}
+[11:16:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?movieLabel ?movieItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem wdt:P57 ?directorItem .
+  ?directorItem rdfs:label "Asghar Farhadi" .
+  ?movieItem rdfs:label ?movieLabel .
+}
+[11:18:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?movieLabel ?movieItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem wdt:P577 ?date .
+  ?movieItem rdfs:label ?movieLabel .
+}
+ORDER BY ASC(?date)
+LIMIT 1
+[11:19:20] admin: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?movieLabel ?movieItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem ddis:rating ?rating .
+  ?movieItem rdfs:label ?movieLabel .
+}
+ORDER BY ASC(?rating)
+LIMIT 1
+
+=== Evaluation ===
+Q1: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?directorLabel ?directorItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Get Out" .
+  ?movieItem wdt:P57 ?directorItem .
+  ?directorItem rdfs:label ?directorLabel .
+}
+Expected: Jordan Peele (Q3371986) / Jordan Peele / Q3371986
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.404s
+
+Q2: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?genreLabel ?genreItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "The Hunt" .
+  ?movieItem wdt:P136 ?genreItem .
+  ?genreItem rdfs:label ?genreLabel .
+}
+Expected: drama film (Q130232) / drama film / Q130232
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.867s
+
+Q3: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?value WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Another Round" .
+  ?movieItem wdt:P577 ?value .
+}
+Expected: 2020-09-24 / 2020-9-24
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.002s
+
+Q4: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?value WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Moonlight" .
+  ?movieItem wdt:P345 ?value .
+}
+Expected: tt4975722
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.001s
+
+Q5: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?producerLabel ?producerItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Her" .
+  ?movieItem wdt:P162 ?producerItem .
+  ?producerItem rdfs:label ?producerLabel .
+}
+Expected: Megan Ellison (Q1840340), Vincent Landay (Q7931899), Spike Jonze (Q259913) / Megan Ellison , Vincent Landay , Spike Jonze
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.003s
+
+Q6: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT (COUNT(DISTINCT ?movieItem) AS ?count) WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem wdt:P57 ?directorItem .
+  ?directorItem rdfs:label "Greta Gerwig" .
+}
+Expected: 3
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.000s
+
+Q7: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?movieLabel ?movieItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem wdt:P57 ?directorItem .
+  ?directorItem rdfs:label "Asghar Farhadi" .
+  ?movieItem rdfs:label ?movieLabel .
+}
+Expected: A Separation (Q640561), The Salesman (Q22344480), About Elly (Q1311890), The Past (Q6357059) / A Separation , The Salesman , About Elly , The Past
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.001s
+
+Q8: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT DISTINCT ?countryLabel ?countryItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem rdfs:label "Darkest Hour" .
+  ?movieItem wdt:P58 ?writerItem .
+  ?writerItem wdt:P27 ?countryItem .
+  ?countryItem rdfs:label ?countryLabel .
+}
+Expected: New Zealand (Q664) / New Zealand / Q664
+Answer: (no answer)
+Result: TIMEOUT
+Response time: —
+
+Q9: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?movieLabel ?movieItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem wdt:P577 ?date .
+  ?movieItem rdfs:label ?movieLabel .
+}
+ORDER BY ASC(?date)
+LIMIT 1
+Expected: Vie et Passion du Christ (Q182244) / Vie et Passion du Christ
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.003s
+
+Q10: PREFIX ddis: <http://ddis.ch/atai/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX schema: <http://schema.org/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?movieLabel ?movieItem WHERE {
+  ?movieItem wdt:P31 wd:Q11424 .
+  ?movieItem ddis:rating ?rating .
+  ?movieItem rdfs:label ?movieLabel .
+}
+ORDER BY ASC(?rating)
+LIMIT 1
+Expected: SpaceCamp 2 (Q4606751072549760) / SpaceCamp 2
+Answer: (no answer)
+Result: TIMEOUT
+Response time: 60.001s
+
+=== Timing summary ===
+Average: —
+Fastest: —
+Longest: —
