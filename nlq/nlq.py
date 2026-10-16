@@ -27,6 +27,14 @@ NOT_UNDERSTOOD_REPLY = (
 )
 NO_ANSWER_REPLY = "I couldn't find an answer to that."
 
+# The official evaluation sends every question as e.g. "Please answer this
+# question with a factual approach: Who directed X?". Only that instruction
+# (up to its colon) is removed, so titles that contain colons are untouched.
+_INSTRUCTION_PREFIX = re.compile(
+    r"^\s*(?:please\s+|kindly\s+)?(?:answer|respond|reply)\b[^:?]{0,100}:\s*",
+    re.IGNORECASE,
+)
+
 _TIME_SUFFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:Z|[+-]00:00)?$")
 QUERY_TIMEOUT_SECONDS = 20.0
 
@@ -43,6 +51,12 @@ class NlqEngine:
 def build_engine(graph: Graph) -> NlqEngine:
     """Index the graph's labels and relations (a few seconds, once)."""
     return NlqEngine(graph, build_entity_index(graph), Lexicon(graph))
+
+
+def strip_instruction_prefix(question: str) -> str:
+    """Drop a leading "Please answer this question ...:" instruction, if any."""
+    stripped = _INSTRUCTION_PREFIX.sub("", question, count=1).strip()
+    return stripped or question
 
 
 def _clean(value: object) -> str:
@@ -70,6 +84,7 @@ def _to_reply(intent, result: QueryResult) -> str:
 def answer(engine: NlqEngine, question: str) -> str:
     """Answer `question` in natural language; never raises."""
     try:
+        question = strip_instruction_prefix(question)
         intent = parse_question(question, engine.graph, engine.index, engine.lexicon)
         if intent is None:
             return NOT_UNDERSTOOD_REPLY
