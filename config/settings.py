@@ -34,8 +34,12 @@ class MissingSettingError(RuntimeError):
     """Raised when a required `.env` variable is missing or empty."""
 
 
-def load_settings() -> Settings:
+def load_settings(fallbacks: dict[str, str] | None = None) -> Settings:
     """Read settings from the environment (populated from `.env`).
+
+    `fallbacks` (keyed by Settings field name) fills in anything the
+    environment doesn't provide. The course's automated grader can't pass
+    environment variables, so `main.py` supplies its credentials this way.
 
     Raises:
         MissingSettingError: if any required variable is missing/empty --
@@ -43,8 +47,10 @@ def load_settings() -> Settings:
             code (e.g. rdflib trying to open an empty DATA_DIR path) fail
             with a confusing, unrelated-looking error.
     """
+    fallbacks = fallbacks or {}
     values = {
-        field: os.getenv(env_name, "") for field, env_name in _REQUIRED_ENV_VARS.items()
+        field: os.getenv(env_name, "") or fallbacks.get(field, "")
+        for field, env_name in _REQUIRED_ENV_VARS.items()
     }
 
     missing = [
