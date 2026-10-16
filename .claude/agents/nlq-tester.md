@@ -60,7 +60,11 @@ film class `wd:Q11424`.
 - Titles that are not in the graph.
 - The phrasing "In which year did X come out?" (already flagged in the log).
 Anything else is fair game. Check `logs/qa_log.jsonl` first and skip questions
-that are already logged.
+that are already logged. Also read `tests/regression_cases.json` and skip any
+question already in its `pass` or `pending` lists: those are tracked. It is a
+shared file under `tests/`, so never write to it. Report new failures in your
+final message (and in `logs/qa_log.jsonl` as described below) and let the
+caller decide what goes into the regression set.
 
 ## Method
 1. Sample real entities and relations from the graph (films, people, genres,
