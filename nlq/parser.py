@@ -31,6 +31,7 @@ FILLERS = frozenset(
     also and or with about it its his her their s as are can could would
     movie movies film films one ones all every any some other than
     i you we they he she
+    receive receives received receiving
     """.split()
 )
 _YES_NO_STARTERS = frozenset(

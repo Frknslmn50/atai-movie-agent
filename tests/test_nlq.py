@@ -12,7 +12,7 @@ from rdflib.namespace import RDFS, XSD
 from config.settings import load_settings
 from kg.graph import load_graph
 from nlq.entities import build_entity_index, normalize
-from nlq.nlq import NlqEngine, answer, build_engine
+from nlq.nlq import NlqEngine, answer, build_engine, strip_instruction_prefix
 
 WD = "http://www.wikidata.org/entity/"
 WDT = "http://www.wikidata.org/prop/direct/"
@@ -147,6 +147,57 @@ def test_yes_no_questions(engine):
     assert answer(engine, "Did Greta Gerwig direct Inception?") == "No."
 
 
+PREFIXES = [
+    "Please answer this question with a factual approach: ",
+    "Please answer this question: ",
+    "please answer this question with a factual approach:",
+    "  Please   answer this question with a factual approach:   ",
+    "Answer this question with a factual approach: ",
+    "Please answer the following question: ",
+    "Answer this: ",
+    "Answer: ",
+    "Please answer with a factual approach: ",
+    "Respond to this question: ",
+]
+
+
+@pytest.mark.parametrize("prefix", PREFIXES)
+def test_instruction_prefix_is_ignored(engine, prefix):
+    assert answer(engine, prefix + "Who directed Inception?") == "Christopher Nolan"
+    assert answer(engine, prefix + 'Who directed "Dunkirk"?') == "Christopher Nolan"
+
+
+def test_strip_instruction_prefix_only_removes_the_instruction():
+    strip = strip_instruction_prefix
+    assert strip("Please answer this question with a factual approach: Who directed X?") == (
+        "Who directed X?"
+    )
+    # Plain questions and titles containing colons are left alone.
+    assert strip("Who directed Inception?") == "Who directed Inception?"
+    assert strip("Who directed Star Wars: A New Hope?") == "Who directed Star Wars: A New Hope?"
+    assert strip("Answer this: Who directed the movie Interstellar?") == (
+        "Who directed the movie Interstellar?"
+    )
+    # Only the instruction is removed, never a colon later in the question.
+    assert strip("Answer this: Who directed Star Wars: A New Hope?") == (
+        "Who directed Star Wars: A New Hope?"
+    )
+    # A prefix with nothing after it must not produce an empty question.
+    assert strip("Please answer this question:") == "Please answer this question:"
+
+
+def test_trailing_receive_does_not_break_the_title(engine):
+    """'Which awards did the movie X receive?' left 'receive' glued to the title."""
+    g = engine.graph
+    _label(g, _e("Q60"), "There Will Be Blood")
+    _add(g, _e("Q60"), _p("P166"), _e("Q61"))
+    _label(g, _e("Q61"), "Academy Award for Best Actor")
+    _label(g, _p("P166"), "award received")
+    rebuilt = build_engine(g)
+    reply = answer(rebuilt, "Which awards did the movie 'There Will Be Blood' receive?")
+    assert reply == "Academy Award for Best Actor"
+
+
 def test_gibberish_gets_friendly_reply_not_exception(engine):
     reply = answer(engine, "asdf qwer zxcv")
     assert "couldn't" in reply or "Sorry" in reply
@@ -189,3 +240,40 @@ def test_real_graph_questions(real_engine, question, expected):
     reply = answer(real_engine, question)
     for fragment in expected:
         assert fragment in reply, f"{question!r} -> {reply!r}"
+
+
+# The six examples from the official Evaluation 2 description, with the
+# exact answers it lists. Every graded question arrives with the prefix.
+OFFICIAL_EXAMPLES = [
+    (
+        "Who wrote the screenplay for 'The Handmaiden'?",
+        ["Jeong Seo-kyeong", "Park Chan-wook"],
+    ),
+    (
+        "What are the countries of origin of 'Interstellar'?",
+        ["United States", "United Kingdom"],
+    ),
+    ("When did the movie 'Manchester by the Sea' come out?", ["2016-01-23"]),
+    (
+        "Which movie directed by 'Sofia Coppola' has the earliest release date?",
+        ["The Virgin Suicides"],
+    ),
+    (
+        "Which awards did the movie 'There Will Be Blood' receive?",
+        [
+            "Academy Award for Best Actor",
+            "Academy Award for Best Cinematography",
+            "Amanda Award for Best Foreign Feature Film",
+        ],
+    ),
+    ("Who is the composer of 'The Father'?", ["Ludovico Einaudi"]),
+]
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("prefix", ["", PREFIXES[0], PREFIXES[1]])
+@pytest.mark.parametrize("question,expected", OFFICIAL_EXAMPLES)
+def test_official_examples(real_engine, prefix, question, expected):
+    reply = answer(real_engine, prefix + question)
+    for fragment in expected:
+        assert fragment in reply, f"{prefix + question!r} -> {reply!r}"
