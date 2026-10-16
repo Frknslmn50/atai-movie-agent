@@ -9,8 +9,6 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS, XSD
 
-from config.settings import load_settings
-from kg.graph import load_graph
 from nlq.entities import build_entity_index, normalize
 from nlq.nlq import NlqEngine, answer, build_engine, strip_instruction_prefix
 
@@ -201,11 +199,6 @@ def test_trailing_receive_does_not_break_the_title(engine):
 def test_gibberish_gets_friendly_reply_not_exception(engine):
     reply = answer(engine, "asdf qwer zxcv")
     assert "couldn't" in reply or "Sorry" in reply
-
-
-@pytest.fixture(scope="module")
-def real_engine() -> NlqEngine:
-    return build_engine(load_graph(load_settings()))
 
 
 # (question, substrings that must all appear in the reply)

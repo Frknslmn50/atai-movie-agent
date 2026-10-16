@@ -98,6 +98,24 @@ python -i -m scripts.explore    # browse the graph: find(), describe(), ask()
 
 Every question and answer is appended to `logs/qa_log.jsonl` (git-ignored). The `nlq-tester` agent in `.claude/agents/` can generate and check questions automatically.
 
+### Regression set
+
+`tests/regression_cases.json` keeps questions with verified answers so a fix can't silently break another question. Its answers were computed independently of `nlq/` (from the graph), not copied from the bot. It has two lists:
+
+- **`pass`**: questions the bot answers correctly today. These must never break. They run as slow tests in `pytest tests`.
+- **`pending`**: known failures with their expected answers. They are the fix targets and are not asserted.
+
+After changing anything in `nlq/`, replay everything and read the report:
+
+```bash
+python -m scripts.regress            # report only; exits with an error on any regression
+python -m scripts.regress --accept   # also save today's answers as the baseline
+```
+
+The report lists regressions (must be none), pending cases that now pass, answers that changed since the baseline (read these by hand: a wrong answer is worse than "couldn't find"), and answers slower than 3 s. The baseline is `logs/regress_baseline.json` and is not in git, so each person keeps their own.
+
+**Ratchet rule:** when a change fixes a pending case, move it from `pending` to `pass` in the same commit (use the bot's new reply as `expected`, after checking it is right). Add any new bug you fix as a `pass` case.
+
 ## Development workflow
 
 - Work on feature branches (`feature/<name>`) and merge via pull requests.
@@ -107,6 +125,8 @@ Every question and answer is appended to `logs/qa_log.jsonl` (git-ignored). The 
 ```bash
 pytest tests/
 ```
+
+- For any change under `nlq/`, also run `python -m scripts.regress` (see "Regression set" above) and make sure it reports no regressions before opening a PR.
 
 ## Project rules to keep in mind
 
