@@ -16,7 +16,7 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 | Stage | Capability | Deadline (08:00) | Status |
 |---|---|---|---|
 | 1 | Plain SPARQL queries over the knowledge graph | 07.10.2026 | ✅ Done |
-| 2 | Factual QA (NL → SPARQL) + embedding approach | 21.10.2026 | ⬜ Not started |
+| 2 | Factual QA (NL → SPARQL); no embeddings (none provided) | 21.10.2026 | 🟨 In progress |
 | 3 | Open-weight LLM with safety guardrails | 11.11.2026 | ⬜ Not started |
 | 4 | Conversational movie recommendation | 25.11.2026 | ⬜ Not started |
 | 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | ⬜ Not started |
@@ -27,7 +27,10 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 atai-agent/
 ├── bot/          # Speakeasy connection, room polling, message loop
 ├── kg/           # Knowledge graph loading, SPARQL execution
+├── nlq/          # Natural-language question -> SPARQL (Stage 2)
 ├── config/       # Settings and paths
+├── scripts/      # Dev tools: explore the graph, try questions, review the Q&A log
+├── docs/         # Course documents (announcements, evaluation logs)
 ├── tests/        # Example queries/questions from the project page
 ├── reports/      # LaTeX reports per stage
 ├── main.py       # Entry point
@@ -36,7 +39,7 @@ atai-agent/
 └── README.md
 ```
 
-Further modules (`nlq/`, `embeddings/`, `guardrails/`, `recsys/`, `rag/`, `router/`) will be added as the stages progress.
+Further modules (`embeddings/`, `guardrails/`, `recsys/`, `rag/`, `router/`) will be added as the stages progress.
 
 ## Setup
 
@@ -67,15 +70,33 @@ DATA_DIR=/path/to/dataset
 
 `.env` is git-ignored. **Never commit credentials.**
 
+**Grader note:** the course's automated grader cannot pass environment variables, so `main.py` has `BOT_USERNAME` / `BOT_PASSWORD` / `DATA_DIR` constants that are used when the environment doesn't set them. Fill them in **only in the copy on Nuvolos** and keep them out of git (`git update-index --skip-worktree main.py`). The repository keeps empty placeholders.
+
 ### 3. Data
 
 The knowledge graph, embeddings, and document collection are provided on Nuvolos and are **not** stored in this repository. Set `DATA_DIR` to their location.
+
+#### Graph cache
+
+Parsing `graph.nt` takes ~2 minutes. The first run saves a pickled copy as `graph.pkl` next to it (or in the system temp folder if the data folder is read-only), and later runs load it in ~15 s. This is automatic: just run `python main.py` or `python -m scripts.try_nlq` once. The cache is git-ignored, specific to your machine and ~450 MB, so don't copy it between machines. Delete it to force a rebuild; it also rebuilds itself when `graph.nt` is newer.
 
 ### 4. Run
 
 ```bash
 python main.py
 ```
+
+## Testing the question answering by hand
+
+Run these from the repo root (they load the graph through the cache above, ~15 s):
+
+```bash
+python -m scripts.try_nlq       # ask questions; !bad [note] / !good flag the last answer
+python -m scripts.review_log    # list flagged answers (bad | good | all)
+python -i -m scripts.explore    # browse the graph: find(), describe(), ask()
+```
+
+Every question and answer is appended to `logs/qa_log.jsonl` (git-ignored). The `nlq-tester` agent in `.claude/agents/` can generate and check questions automatically.
 
 ## Development workflow
 
@@ -103,4 +124,5 @@ Required for the reports: every external library and what it is used for.
 | python-dotenv | Loading `.env` config in `config/settings.py` | 1 |
 | pytest | Running the test suite | 1 |
 | [rdflib](https://github.com/RDFLib/rdflib) | Loading `dataset/graph.nt` and running SPARQL queries over the knowledge graph | 1 |
+| [rapidfuzz](https://github.com/rapidfuzz/RapidFuzz) | Typo-tolerant fuzzy matching of entity mentions against graph labels | 2 |
 | _add as you go_ | | |
