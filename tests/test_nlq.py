@@ -44,6 +44,11 @@ def engine() -> NlqEngine:
         ("Q3", "Following", "Q10", "1998-09-12", "Q21"),
         ("Q4", "Barbie", "Q11", "2023-07-21", "Q22"),
         ("Q5", "Star Wars", "Q12", "1977-05-25", "Q20"),
+        # A film titled like a genre word, plus a documentary and a
+        # mockumentary (an exact genre label must not be fuzzy-matched).
+        ("Q6", "Drama", "Q12", "2001-03-04", "Q23"),
+        ("Q7", "Docu", "Q12", "2002-01-01", "Q24"),
+        ("Q8", "Mock", "Q12", "2003-01-01", "Q25"),
     ]:
         _label(g, _e(qid), title)
         _add(g, _e(qid), _p("P31"), film)
@@ -56,6 +61,9 @@ def engine() -> NlqEngine:
     _label(g, _e("Q20"), "science fiction film")
     _label(g, _e("Q21"), "war film")
     _label(g, _e("Q22"), "comedy film")
+    _label(g, _e("Q23"), "drama film")
+    _label(g, _e("Q24"), "documentary film")
+    _label(g, _e("Q25"), "mockumentary")
     _label(g, _e("Q58"), "Wrote")  # a decoy label must not confuse cue matching
     _add(g, _e("Q1"), _p("P58"), _e("Q10"))
     _add(g, _e("Q10"), _p("P27"), _e("Q30"))
@@ -143,6 +151,54 @@ def test_cue_word_inside_title_is_not_a_relation(engine):
 def test_yes_no_questions(engine):
     assert answer(engine, "Did Christopher Nolan direct Inception?") == "Yes."
     assert answer(engine, "Did Greta Gerwig direct Inception?") == "No."
+
+
+def _items(reply: str) -> set[str]:
+    return set(reply.replace(", and ", ", ").replace(" and ", ", ").split(", "))
+
+
+def test_plural_genre_noun_is_the_film_genre(engine):
+    assert answer(engine, "Which films are comedies?") == "Barbie"
+
+
+def test_genre_phrase_forms(engine):
+    for question in (
+        "Which movies are of the genre comedy?",
+        "Show me comedy films",
+        "List the comedy movies",
+    ):
+        assert answer(engine, question) == "Barbie", question
+
+
+def test_negated_genre_with_a_bare_two_word_genre(engine):
+    reply = answer(engine, "Which films directed by Christopher Nolan are not science fiction?")
+    assert _items(reply) == {"Dunkirk", "Following"}
+
+
+def test_negated_genre_wordings(engine):
+    for question in (
+        "Which films directed by Christopher Nolan aren't war films?",
+        "Which films directed by Christopher Nolan are without war genre?",
+        "Which films directed by Christopher Nolan do not belong to the war film genre?",
+    ):
+        assert answer(engine, question) == "Inception", question
+
+
+def test_genre_next_to_a_year_filter(engine):
+    assert answer(engine, "Which war films were released after 2000?") == "Dunkirk"
+
+
+def test_genre_count(engine):
+    assert answer(engine, "How many films are war films?") == "2"
+
+
+def test_exact_genre_label_is_not_fuzzy_matched(engine):
+    # "documentary" must not turn into "mockumentary".
+    assert answer(engine, "Which movies are of the genre documentary?") == "Docu"
+
+
+def test_film_titled_like_a_genre_stays_a_title(engine):
+    assert answer(engine, "Who directed Drama?") == "George Lucas"
 
 
 PREFIXES = [

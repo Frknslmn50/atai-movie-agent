@@ -6,6 +6,16 @@
    "category": "aggregation/count"
   },
   {
+   "q": "How many comedy films were released after 2010?",
+   "expected": "339",
+   "category": "aggregation/count"
+  },
+  {
+   "q": "How many films are comedies?",
+   "expected": "2101",
+   "category": "aggregation/count"
+  },
+  {
    "q": "How many films did Alfred Hitchcock direct?",
    "expected": "41",
    "category": "aggregation/count"
@@ -61,6 +71,11 @@
    "category": "aggregation/count"
   },
   {
+   "q": "How many horror films starring Christopher Lee were released before 1970?",
+   "expected": "4",
+   "category": "aggregation/count"
+  },
+  {
    "q": "How many movies did Christopher Lee appear in?",
    "expected": "53",
    "category": "aggregation/count"
@@ -88,6 +103,11 @@
   {
    "q": "How many science fiction films are there?",
    "expected": "967",
+   "category": "aggregation/count"
+  },
+  {
+   "q": "How many science fiction films did Steven Spielberg direct?",
+   "expected": "7",
    "category": "aggregation/count"
   },
   {
@@ -131,8 +151,33 @@
    "category": "aggregation/count"
   },
   {
+   "q": "How many comedy films did Donald Sutherland star in?",
+   "expected": "5",
+   "category": "aggregation/count+genre+person"
+  },
+  {
+   "q": "How many comedy films did Woody Allen direct?",
+   "expected": "16",
+   "category": "aggregation/count+genre+person"
+  },
+  {
+   "q": "How many horror films did Alfred Hitchcock direct?",
+   "expected": "3",
+   "category": "aggregation/count+genre+person"
+  },
+  {
+   "q": "How many comedy films came out in 1985?",
+   "expected": "46",
+   "category": "aggregation/count+year"
+  },
+  {
    "q": "How many films directed by Woody Allen were released after 2000?",
    "expected": "11",
+   "category": "aggregation/count+year"
+  },
+  {
+   "q": "How many horror films were released in 1999?",
+   "expected": "18",
    "category": "aggregation/count+year"
   },
   {
@@ -226,6 +271,11 @@
    "category": "aggregation/highest"
   },
   {
+   "q": "What is the highest rated horror film released before 1980?",
+   "expected": "Leading Whin Slit",
+   "category": "aggregation/highest"
+  },
+  {
    "q": "What is the highest rated movie released after 2010?",
    "expected": "Evan Almighty Returns",
    "category": "aggregation/highest"
@@ -243,6 +293,11 @@
   {
    "q": "What is Steven Spielberg's most recent movie?",
    "expected": "The Fabelmans",
+   "category": "aggregation/latest"
+  },
+  {
+   "q": "What is the latest comedy film released before 1950?",
+   "expected": "Passport to Pimlico",
    "category": "aggregation/latest"
   },
   {
@@ -289,6 +344,11 @@
    "q": "What is the newest movie starring Donald Sutherland?",
    "expected": "Ad Astra",
    "category": "aggregation/latest"
+  },
+  {
+   "q": "What is the lowest rated comedy film released after 2000?",
+   "expected": "Lunacy Vol. 2",
+   "category": "aggregation/lowest"
   },
   {
    "q": "What is the lowest rated film in 1999?",
@@ -376,6 +436,16 @@
    "category": "aggregation/topN"
   },
   {
+   "q": "Which comedy films directed by Woody Allen were released after 1990?",
+   "expected": "Deconstructing Harry, Manhattan Murder Mystery, Mighty Aphrodite, Café Society, Bullets Over Broadway, Shadows and Fog, Melinda and Melinda, Magic in the Moonlight, and Sweet and Lowdown",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which comedy films directed by Woody Allen were released before 1980?",
+   "expected": "Take the Money and Run, Annie Hall, and Sleeper",
+   "category": "aggregation/year"
+  },
+  {
    "q": "Which films did Alfred Hitchcock direct before 1954?",
    "expected": "Jamaica Inn, Secret Agent, The Manxman, The 39 Steps, Lifeboat, Shadow of a Doubt, Blackmail, The 39 Steps Vol. 2, I Confess, Stage Fright, Under Capricorn, Suspicion, The Man Who Knew Too Much, Rope, The Pleasure Garden, Spellbound, The Lady Vanishes, Rebecca, The Paradine Case, Number Seventeen, Saboteur, Mr. & Mrs. Smith, Foreign Correspondent, Notorious, Strangers on a Train, and Juno and the Paycock",
    "category": "aggregation/year"
@@ -436,8 +506,33 @@
    "category": "aggregation/year"
   },
   {
+   "q": "Which horror films did Christopher Lee star in after 1970?",
+   "expected": "The House That Dripped Blood, Howling II: Your Sister Is a Werewolf, Horror Express, Tale of the Mummy, The Wicker Man, Nothing But the Night, Gremlins 2: The New Batch, The Satanic Rites of Dracula, and Sleepy Hollow",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which horror films starring Christopher Lee were released before 1960?",
+   "expected": "Dracula and The Curse of Frankenstein",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which horror films were released in 1999?",
+   "expected": "The Rage: Carrie 2, Audition, The Mummy, Lake Placid, The Nameless, Candyman 3: Day of the Dead, End of Days, The Bone Collector, Progeny, Resurrection, Bringing Out the Dead, Fight Club, Retro Puppet Master, The Ninth Gate, The Sixth Sense, Idle Hands, Sleepy Hollow, and Deep Blue Sea",
+   "category": "aggregation/year"
+  },
+  {
    "q": "Which movies directed by Steven Spielberg came out after 2005?",
    "expected": "Indiana Jones and the Kingdom of the Crystal Skull, Lincoln, The BFG, War Horse, Bridge of Spies, The Fabelmans, The Post, and West Side Story",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which science fiction films were released in 1955?",
+   "expected": "This Island Earth, Kiss Me Deadly, The Beast with a Million Eyes, The Quatermass Xperiment, Tarantula, Day the World Ended, Revenge of the Creature, and Godzilla Raids Again",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which science fiction films were released in 1960?",
+   "expected": "The Little Shop of Horrors, Visit to a Small Planet, The Amazing Transparent Man, Village of the Damned, The Time Machine, and The Human Vapor",
    "category": "aggregation/year"
   },
   {
@@ -1036,8 +1131,28 @@
    "category": "inverse/write"
   },
   {
+   "q": "Which comedies were directed by Wes Anderson?",
+   "expected": "Bottle Rocket, The Grand Budapest Hotel, The Darjeeling Limited, The Royal Tenenbaums, Rushmore, and The Life Aquatic with Steve Zissou",
+   "category": "negation/control"
+  },
+  {
+   "q": "Which films directed by Christopher Nolan are war films released after 2010?",
+   "expected": "Dunkirk",
+   "category": "negation/control"
+  },
+  {
+   "q": "Which films directed by Christopher Nolan are war films?",
+   "expected": "Dunkirk",
+   "category": "negation/control"
+  },
+  {
    "q": "Which films directed by Christopher Nolan were released after 2010?",
    "expected": "The Dark Knight Rises, Interstellar, Oppenheimer, and Dunkirk",
+   "category": "negation/control"
+  },
+  {
+   "q": "Which thrillers were directed by Christopher Nolan?",
+   "expected": "Insomnia, Following, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Inception, and Interstellar",
    "category": "negation/control"
   },
   {
@@ -1051,6 +1166,26 @@
    "category": "negation/except"
   },
   {
+   "q": "Which films directed by Wes Anderson except comedies?",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "category": "negation/except"
+  },
+  {
+   "q": "Which films directed by Denis Villeneuve are not mysteries?",
+   "expected": "Dune, August 32nd on Earth, Prisoners, Maelstrom, and Cosmos",
+   "category": "negation/generic-link"
+  },
+  {
+   "q": "Which films directed by Denis Villeneuve are not romances?",
+   "expected": "Dune, Incendies, Enemy, Prisoners, Arrival, Sicario, Blade Runner 2049, Maelstrom, and Cosmos",
+   "category": "negation/generic-link"
+  },
+  {
+   "q": "Which films directed by Denis Villeneuve are not science fiction?",
+   "expected": "Incendies, Enemy, August 32nd on Earth, Prisoners, Sicario, Maelstrom, and Cosmos",
+   "category": "negation/generic-link"
+  },
+  {
    "q": "Which films directed by James Cameron are not action films?",
    "expected": "The Abyss",
    "category": "negation/generic-link"
@@ -1058,6 +1193,21 @@
   {
    "q": "Which films directed by James Cameron are not adventure films?",
    "expected": "True Lies, T2-3D: Battle Across Time, Terminator 2: Judgment Day, and The Terminator",
+   "category": "negation/generic-link"
+  },
+  {
+   "q": "Which films directed by James Cameron aren't dramas?",
+   "expected": "True Lies, T2-3D: Battle Across Time, and Avatar",
+   "category": "negation/generic-link"
+  },
+  {
+   "q": "Which films directed by Stanley Kubrick are not thrillers?",
+   "expected": "Barry Lyndon, Spartacus, Lolita, The Killing, Fear and Desire, 2001: A Space Odyssey, Killer's Kiss, Dr. Strangelove, Paths of Glory, and Full Metal Jacket",
+   "category": "negation/generic-link"
+  },
+  {
+   "q": "Which films directed by Wes Anderson are not dramas?",
+   "expected": "The Royal Tenenbaums and Bottle Rocket",
    "category": "negation/generic-link"
   },
   {
@@ -1081,6 +1231,31 @@
    "category": "negation/neg+count"
   },
   {
+   "q": "How many films directed by Wes Anderson are not comedies?",
+   "expected": "2",
+   "category": "negation/neg+count"
+  },
+  {
+   "q": "Which films directed by Christopher Nolan are not war films released after 2010?",
+   "expected": "The Dark Knight Rises, Interstellar, and Oppenheimer",
+   "category": "negation/neg+year"
+  },
+  {
+   "q": "Which films directed by Stanley Kubrick are not war films released before 1960?",
+   "expected": "The Killing and Killer's Kiss",
+   "category": "negation/neg+year"
+  },
+  {
+   "q": "Which films directed by Stanley Kubrick that are not war films came out in 1999?",
+   "expected": "Eyes Wide Shut",
+   "category": "negation/neg+year"
+  },
+  {
+   "q": "Which films directed by Wes Anderson are not comedies released after 2005?",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "category": "negation/neg+year"
+  },
+  {
    "q": "Films directed by Christopher Nolan but not war films",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
    "category": "negation/neg-word"
@@ -1088,6 +1263,16 @@
   {
    "q": "Films directed by Christopher Nolan that never were war films",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
+   "q": "Which Christopher Nolan films do not belong to the war film genre?",
+   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
+   "q": "Which films directed by Christopher Nolan are not war films and were released after 2010?",
+   "expected": "The Dark Knight Rises, Interstellar, and Oppenheimer",
    "category": "negation/neg-word"
   },
   {
@@ -1151,6 +1336,11 @@
    "category": "negation/not-genre"
   },
   {
+   "q": "List the films directed by Christopher Nolan that aren't thrillers",
+   "expected": "Batman Begins and Dunkirk",
+   "category": "negation/not-genre"
+  },
+  {
    "q": "Which films directed by Christopher Nolan are not war films?",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
    "category": "negation/not-genre"
@@ -1163,6 +1353,11 @@
   {
    "q": "Which films directed by Stanley Kubrick are not war films?",
    "expected": "The Shining, Lolita, The Killing, Eyes Wide Shut, 2001: A Space Odyssey, Killer's Kiss, and A Clockwork Orange",
+   "category": "negation/not-genre"
+  },
+  {
+   "q": "Which films directed by Wes Anderson are not comedies?",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
    "category": "negation/not-genre"
   },
   {
@@ -1191,14 +1386,39 @@
    "category": "negation/phrasing"
   },
   {
+   "q": "Which films did Wes Anderson direct that are not comedies?",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "category": "negation/phrasing"
+  },
+  {
    "q": "Which films directed by Christopher Nolan weren't war films?",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/phrasing"
+  },
+  {
+   "q": "Which films directed by Wes Anderson don't belong to the comedy genre?",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
    "category": "negation/phrasing"
   },
   {
    "q": "Which of Stanley Kubrick's films are not war films?",
    "expected": "The Shining, Lolita, The Killing, Eyes Wide Shut, 2001: A Space Odyssey, Killer's Kiss, and A Clockwork Orange",
    "category": "negation/phrasing"
+  },
+  {
+   "q": "Show me films directed by Denis Villeneuve without drama",
+   "expected": "Dune and Enemy",
+   "category": "negation/without"
+  },
+  {
+   "q": "Which Christopher Nolan films are without war genre?",
+   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/without"
+  },
+  {
+   "q": "Which films directed by James Cameron without science fiction?",
+   "expected": "True Lies",
+   "category": "negation/without"
   },
   {
    "q": "Name the cast of Curse of the Golden Flower",
@@ -1423,34 +1643,6 @@
  ],
  "pending": [
   {
-   "q": "How many comedy films were released after 2010?",
-   "expected_items": [
-    "339"
-   ],
-   "category": "aggregation/count"
-  },
-  {
-   "q": "How many films are comedies?",
-   "expected_items": [
-    "2101"
-   ],
-   "category": "aggregation/count"
-  },
-  {
-   "q": "How many horror films starring Christopher Lee were released before 1970?",
-   "expected_items": [
-    "4"
-   ],
-   "category": "aggregation/count"
-  },
-  {
-   "q": "How many science fiction films did Steven Spielberg direct?",
-   "expected_items": [
-    "7"
-   ],
-   "category": "aggregation/count"
-  },
-  {
    "q": "In how many movies did Christopher Lee appear?",
    "expected_items": [
     "53"
@@ -1465,44 +1657,9 @@
    "category": "aggregation/count"
   },
   {
-   "q": "How many comedy films did Donald Sutherland star in?",
-   "expected_items": [
-    "5"
-   ],
-   "category": "aggregation/count+genre+person"
-  },
-  {
-   "q": "How many comedy films did Woody Allen direct?",
-   "expected_items": [
-    "16"
-   ],
-   "category": "aggregation/count+genre+person"
-  },
-  {
-   "q": "How many horror films did Alfred Hitchcock direct?",
-   "expected_items": [
-    "3"
-   ],
-   "category": "aggregation/count+genre+person"
-  },
-  {
-   "q": "How many comedy films came out in 1985?",
-   "expected_items": [
-    "46"
-   ],
-   "category": "aggregation/count+year"
-  },
-  {
    "q": "How many films did Woody Allen direct in the 1990s?",
    "expected_items": [
     "9"
-   ],
-   "category": "aggregation/count+year"
-  },
-  {
-   "q": "How many horror films were released in 1999?",
-   "expected_items": [
-    "18"
    ],
    "category": "aggregation/count+year"
   },
@@ -1792,13 +1949,6 @@
    "category": "aggregation/highest"
   },
   {
-   "q": "What is the highest rated horror film released before 1980?",
-   "expected_items": [
-    "Leading Whin Slit"
-   ],
-   "category": "aggregation/highest"
-  },
-  {
    "q": "What is the highest rated horror film starring Christopher Lee?",
    "expected_items": [
     "Dracula",
@@ -1807,25 +1957,11 @@
    "category": "aggregation/highest"
   },
   {
-   "q": "What is the latest comedy film released before 1950?",
-   "expected_items": [
-    "Passport to Pimlico"
-   ],
-   "category": "aggregation/latest"
-  },
-  {
    "q": "Which film directed by Ron Howard was released last?",
    "expected_items": [
     "Rush 2"
    ],
    "category": "aggregation/latest"
-  },
-  {
-   "q": "What is the lowest rated comedy film released after 2000?",
-   "expected_items": [
-    "Lunacy Vol. 2"
-   ],
-   "category": "aggregation/lowest"
   },
   {
    "q": "Give me the top 5 highest rated comedy films",
@@ -1918,30 +2054,6 @@
    "category": "aggregation/year"
   },
   {
-   "q": "Which comedy films directed by Woody Allen were released after 1990?",
-   "expected_items": [
-    "Bullets Over Broadway",
-    "Café Society",
-    "Deconstructing Harry",
-    "Magic in the Moonlight",
-    "Manhattan Murder Mystery",
-    "Melinda and Melinda",
-    "Mighty Aphrodite",
-    "Shadows and Fog",
-    "Sweet and Lowdown"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which comedy films directed by Woody Allen were released before 1980?",
-   "expected_items": [
-    "Annie Hall",
-    "Sleeper",
-    "Take the Money and Run"
-   ],
-   "category": "aggregation/year"
-  },
-  {
    "q": "Which films did Alfred Hitchcock direct between 1950 and 1955?",
    "expected_items": [
     "Dial M for Murder",
@@ -2014,53 +2126,6 @@
    "category": "aggregation/year"
   },
   {
-   "q": "Which horror films did Christopher Lee star in after 1970?",
-   "expected_items": [
-    "Gremlins 2: The New Batch",
-    "Horror Express",
-    "Howling II: Your Sister Is a Werewolf",
-    "Nothing But the Night",
-    "Sleepy Hollow",
-    "Tale of the Mummy",
-    "The House That Dripped Blood",
-    "The Satanic Rites of Dracula",
-    "The Wicker Man"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which horror films starring Christopher Lee were released before 1960?",
-   "expected_items": [
-    "Dracula",
-    "The Curse of Frankenstein"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which horror films were released in 1999?",
-   "expected_items": [
-    "Audition",
-    "Bringing Out the Dead",
-    "Candyman 3: Day of the Dead",
-    "Deep Blue Sea",
-    "End of Days",
-    "Fight Club",
-    "Idle Hands",
-    "Lake Placid",
-    "Progeny",
-    "Resurrection",
-    "Retro Puppet Master",
-    "Sleepy Hollow",
-    "The Bone Collector",
-    "The Mummy",
-    "The Nameless",
-    "The Ninth Gate",
-    "The Rage: Carrie 2",
-    "The Sixth Sense"
-   ],
-   "category": "aggregation/year"
-  },
-  {
    "q": "Which movies with Christopher Lee were released until 1960?",
    "expected_items": [
     "Captain Horatio Hornblower R.N.",
@@ -2075,80 +2140,6 @@
     "The Two Faces of Dr. Jekyll"
    ],
    "category": "aggregation/year"
-  },
-  {
-   "q": "Which science fiction films were released in 1955?",
-   "expected_items": [
-    "Day the World Ended",
-    "Godzilla Raids Again",
-    "Kiss Me Deadly",
-    "Revenge of the Creature",
-    "Tarantula",
-    "The Beast with a Million Eyes",
-    "The Quatermass Xperiment",
-    "This Island Earth"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which science fiction films were released in 1960?",
-   "expected_items": [
-    "The Amazing Transparent Man",
-    "The Human Vapor",
-    "The Little Shop of Horrors",
-    "The Time Machine",
-    "Village of the Damned",
-    "Visit to a Small Planet"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which comedies were directed by Wes Anderson?",
-   "expected_items": [
-    "Bottle Rocket",
-    "Rushmore",
-    "The Darjeeling Limited",
-    "The Grand Budapest Hotel",
-    "The Life Aquatic with Steve Zissou",
-    "The Royal Tenenbaums"
-   ],
-   "category": "negation/control"
-  },
-  {
-   "q": "Which films directed by Christopher Nolan are war films released after 2010?",
-   "expected_items": [
-    "Dunkirk"
-   ],
-   "category": "negation/control"
-  },
-  {
-   "q": "Which films directed by Christopher Nolan are war films?",
-   "expected_items": [
-    "Dunkirk"
-   ],
-   "category": "negation/control"
-  },
-  {
-   "q": "Which thrillers were directed by Christopher Nolan?",
-   "expected_items": [
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/control"
-  },
-  {
-   "q": "Which films directed by Wes Anderson except comedies?",
-   "expected_items": [
-    "Moonrise Kingdom",
-    "The Life Aquatic with Steve Zissou Vol. 2"
-   ],
-   "category": "negation/except"
   },
   {
    "q": "Which films did Wes Anderson direct except Rushmore?",
@@ -2177,117 +2168,6 @@
     "The Shining"
    ],
    "category": "negation/exclude-entity"
-  },
-  {
-   "q": "Which films directed by Denis Villeneuve are not mysteries?",
-   "expected_items": [
-    "August 32nd on Earth",
-    "Cosmos",
-    "Dune",
-    "Maelstrom",
-    "Prisoners"
-   ],
-   "category": "negation/generic-link"
-  },
-  {
-   "q": "Which films directed by Denis Villeneuve are not romances?",
-   "expected_items": [
-    "Arrival",
-    "Blade Runner 2049",
-    "Cosmos",
-    "Dune",
-    "Enemy",
-    "Incendies",
-    "Maelstrom",
-    "Prisoners",
-    "Sicario"
-   ],
-   "category": "negation/generic-link"
-  },
-  {
-   "q": "Which films directed by Denis Villeneuve are not science fiction?",
-   "expected_items": [
-    "August 32nd on Earth",
-    "Cosmos",
-    "Enemy",
-    "Incendies",
-    "Maelstrom",
-    "Prisoners",
-    "Sicario"
-   ],
-   "category": "negation/generic-link"
-  },
-  {
-   "q": "Which films directed by James Cameron aren't dramas?",
-   "expected_items": [
-    "Avatar",
-    "T2-3D: Battle Across Time",
-    "True Lies"
-   ],
-   "category": "negation/generic-link"
-  },
-  {
-   "q": "Which films directed by Stanley Kubrick are not thrillers?",
-   "expected_items": [
-    "2001: A Space Odyssey",
-    "Barry Lyndon",
-    "Dr. Strangelove",
-    "Fear and Desire",
-    "Full Metal Jacket",
-    "Killer's Kiss",
-    "Lolita",
-    "Paths of Glory",
-    "Spartacus",
-    "The Killing"
-   ],
-   "category": "negation/generic-link"
-  },
-  {
-   "q": "Which films directed by Wes Anderson are not dramas?",
-   "expected_items": [
-    "Bottle Rocket",
-    "The Royal Tenenbaums"
-   ],
-   "category": "negation/generic-link"
-  },
-  {
-   "q": "How many films directed by Wes Anderson are not comedies?",
-   "expected_items": [
-    "2"
-   ],
-   "category": "negation/neg+count"
-  },
-  {
-   "q": "Which films directed by Christopher Nolan are not war films released after 2010?",
-   "expected_items": [
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight Rises"
-   ],
-   "category": "negation/neg+year"
-  },
-  {
-   "q": "Which films directed by Stanley Kubrick are not war films released before 1960?",
-   "expected_items": [
-    "Killer's Kiss",
-    "The Killing"
-   ],
-   "category": "negation/neg+year"
-  },
-  {
-   "q": "Which films directed by Stanley Kubrick that are not war films came out in 1999?",
-   "expected_items": [
-    "Eyes Wide Shut"
-   ],
-   "category": "negation/neg+year"
-  },
-  {
-   "q": "Which films directed by Wes Anderson are not comedies released after 2005?",
-   "expected_items": [
-    "Moonrise Kingdom",
-    "The Life Aquatic with Steve Zissou Vol. 2"
-   ],
-   "category": "negation/neg+year"
   },
   {
    "q": "Films directed by Christopher Nolan apart from war films",
@@ -2359,30 +2239,6 @@
    "category": "negation/neg-word"
   },
   {
-   "q": "Which Christopher Nolan films do not belong to the war film genre?",
-   "expected_items": [
-    "Batman Begins",
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
-   "q": "Which films directed by Christopher Nolan are not war films and were released after 2010?",
-   "expected_items": [
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight Rises"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
    "q": "Which films directed by Stanley Kubrick are not war films from 1957 onwards?",
    "expected_items": [
     "2001: A Space Odyssey",
@@ -2420,74 +2276,12 @@
    "category": "negation/not-directed"
   },
   {
-   "q": "List the films directed by Christopher Nolan that aren't thrillers",
-   "expected_items": [
-    "Batman Begins",
-    "Dunkirk"
-   ],
-   "category": "negation/not-genre"
-  },
-  {
-   "q": "Which films directed by Wes Anderson are not comedies?",
-   "expected_items": [
-    "Moonrise Kingdom",
-    "The Life Aquatic with Steve Zissou Vol. 2"
-   ],
-   "category": "negation/not-genre"
-  },
-  {
    "q": "Wes Anderson films that are not comedies",
    "expected_items": [
     "Moonrise Kingdom",
     "The Life Aquatic with Steve Zissou Vol. 2"
    ],
    "category": "negation/phrasing"
-  },
-  {
-   "q": "Which films did Wes Anderson direct that are not comedies?",
-   "expected_items": [
-    "Moonrise Kingdom",
-    "The Life Aquatic with Steve Zissou Vol. 2"
-   ],
-   "category": "negation/phrasing"
-  },
-  {
-   "q": "Which films directed by Wes Anderson don't belong to the comedy genre?",
-   "expected_items": [
-    "Moonrise Kingdom",
-    "The Life Aquatic with Steve Zissou Vol. 2"
-   ],
-   "category": "negation/phrasing"
-  },
-  {
-   "q": "Show me films directed by Denis Villeneuve without drama",
-   "expected_items": [
-    "Dune",
-    "Enemy"
-   ],
-   "category": "negation/without"
-  },
-  {
-   "q": "Which Christopher Nolan films are without war genre?",
-   "expected_items": [
-    "Batman Begins",
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/without"
-  },
-  {
-   "q": "Which films directed by James Cameron without science fiction?",
-   "expected_items": [
-    "True Lies"
-   ],
-   "category": "negation/without"
   },
   {
    "q": "Hey, quick question: who is in the cast of Curse of the Golden Flower?",

@@ -21,6 +21,7 @@ from rdflib import Graph, URIRef
 
 from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
+from nlq.genres import P_GENRE
 from nlq.relations import FILM_PROPS, Lexicon, _p
 
 FILLERS = frozenset(
@@ -32,6 +33,7 @@ FILLERS = frozenset(
     movie movies film films one ones all every any some other than
     i you we they he she
     receive receives received receiving
+    belong belongs belonging genre genres
     """.split()
 )
 _YES_NO_STARTERS = frozenset(
@@ -48,8 +50,17 @@ _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
 _LINK_PROPS = [_p(n) for n in "P136 P495 P364 P57 P58 P161 P162 P86 P272 P750 P840 P915 P921".split()]
 
 
-def _mask(question: str, index: EntityIndex, graph: Graph) -> tuple[str, dict[str, str]]:
-    """Replace quoted strings and exact-match capitalised titles by placeholders."""
+def _mask(
+    question: str,
+    index: EntityIndex,
+    graph: Graph,
+    reserved: frozenset[str] = frozenset(),
+) -> tuple[str, dict[str, str]]:
+    """Replace quoted strings and exact-match capitalised titles by placeholders.
+
+    `reserved` are bare genre words: a capitalised film title equal to one
+    ("Who directed Drama?") stays a title instead of becoming a genre.
+    """
     protected: dict[str, str] = {}
 
     def quote(m: re.Match) -> str:
@@ -87,7 +98,7 @@ def _mask(question: str, index: EntityIndex, graph: Graph) -> tuple[str, dict[st
             not replaced
             and i > 0
             and first[:1].isupper()
-            and first.lower() in FILLERS
+            and (first.lower() in FILLERS or first.lower() in reserved)
             and _is_film(index, graph, first)
         ):
             # Filler-like title in mid-sentence ("Who directed Her?").
@@ -188,8 +199,12 @@ class _Group:
 
 def _build_groups(
     items: list[tuple], index: EntityIndex, protected: dict[str, str], yes_no: bool
-) -> tuple[list[_Group], list[tuple[str, bool]]]:
-    """Pair relation cues with mentions. Returns (groups, cue-less mentions)."""
+) -> tuple[list[_Group], list[tuple[str, bool]], list[tuple[URIRef, bool]]]:
+    """Pair relation cues with mentions.
+
+    Returns (groups, cue-less mentions, genre phrases). Each genre phrase
+    carries whether a negation word ("not", "without"...) came just before it.
+    """
     tokens: list[tuple] = []
     for item in items:
         if item[0] == "S":
@@ -203,6 +218,7 @@ def _build_groups(
 
     groups: list[_Group] = []
     loose: list[tuple[str, bool]] = []
+    genres: list[tuple[URIRef, bool]] = []
     pending: list[tuple[str, bool]] = []
     neg = False
     i = 0
@@ -210,6 +226,10 @@ def _build_groups(
         kind = tokens[i][0]
         if kind == "N":
             neg = True
+            i += 1
+        elif kind == "G":
+            genres.append((tokens[i][1], neg))
+            neg = False
             i += 1
         elif kind == "C":
             cues = [tokens[i][1]]
@@ -234,7 +254,7 @@ def _build_groups(
             neg = False
             i += 1
     loose.extend(pending)
-    return groups, loose
+    return groups, loose, genres
 
 
 def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
@@ -292,7 +312,7 @@ def parse_question(
     question: str, graph: Graph, index: EntityIndex, lexicon: Lexicon
 ) -> Intent | None:
     """Parse `question` into an intent, or None if it can't be understood."""
-    masked, protected = _mask(question, index, graph)
+    masked, protected = _mask(question, index, graph, lexicon.genre_words)
     low = masked.lower()
     spans = lexicon.scan(low)
 
@@ -309,6 +329,8 @@ def parse_question(
             items.append(("C", span.payload))
         elif span.kind == "neg":
             items.append(("N",))
+        elif span.kind == "genre":
+            items.append(("G", span.payload))
         elif span.kind == "count":
             count = True
         elif span.kind == "sort":
@@ -321,7 +343,7 @@ def parse_question(
 
     first_word = low.split()[0] if low.split() else ""
     yes_no = first_word in _YES_NO_STARTERS
-    groups, loose = _build_groups(items, index, protected, yes_no)
+    groups, loose, genres = _build_groups(items, index, protected, yes_no)
 
     resolved: list[tuple[URIRef, list[Hop], bool]] = []
     for group in groups:
@@ -335,7 +357,9 @@ def parse_question(
                 return _ask(graph, entity, other, group.cues[0])
         resolved.append((entity, _resolve_hops(graph, entity, group.cues), group.negated))
 
-    constraints: list[Constraint] = []
+    constraints: list[Constraint] = [
+        Constraint(P_GENRE, genre, negated) for genre, negated in genres
+    ]
     for surface, negated in loose:
         found = _link_generic(surface, index, graph)
         if found is None:

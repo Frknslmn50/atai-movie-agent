@@ -17,6 +17,7 @@ from rdflib import Graph, URIRef
 from rdflib.namespace import RDFS
 
 from nlq.entities import normalize
+from nlq.genres import GenreIndex
 
 WDT = "http://www.wikidata.org/prop/direct/"
 DDIS_RATING = URIRef("http://ddis.ch/atai/rating")
@@ -161,7 +162,7 @@ class Span:
 
     start: int
     end: int
-    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year"
+    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year" | "genre"
     payload: object = None
     priority: int = 0
 
@@ -183,6 +184,13 @@ class Lexicon:
             for rx, prop, direction in _SORT_CUES
         ]
         self._label_cues = self._build_label_cues(graph) if graph is not None else None
+        self._genres = GenreIndex(graph) if graph is not None else None
+
+    @property
+    def genre_words(self) -> frozenset[str]:
+        """Bare genre words ("drama", "comedies"); single-word titles equal to
+        one of these must stay titles ("Who directed Drama?")."""
+        return self._genres.bare_words if self._genres is not None else frozenset()
 
     @staticmethod
     def _build_label_cues(graph: Graph) -> tuple[re.Pattern, dict[str, URIRef]]:
@@ -214,6 +222,9 @@ class Lexicon:
         for m in _DECADE_RE.finditer(text):
             start = int(m.group(1)) * 10
             found.append(Span(m.start(), m.end(), "year", [(">=", start), ("<", start + 10)], 0))
+        if self._genres is not None:
+            for start, end, genre in self._genres.scan(text):
+                found.append(Span(start, end, "genre", genre, 0))
         for props, rx in self._cue_patterns:
             for m in rx.finditer(text):
                 found.append(Span(m.start(), m.end(), "cue", props, 1))
