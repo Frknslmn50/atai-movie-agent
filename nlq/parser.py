@@ -43,6 +43,9 @@ _YES_NO_STARTERS = frozenset(
 _SMALL_WORDS = frozenset("of the and in a an on at for to de la le vs and".split())
 _QUESTION_WORDS = frozenset("who whom whose what which when where how why".split())
 _GENRE_NOUNS = frozenset("film films movie movies genre".split())
+# Filler words that also start or end titles ("There Will Be Blood", "Schindler's List").
+_TITLE_LEADERS = frozenset("the a an there it her his one this".split())
+_TITLE_TRAILERS = frozenset("list her him it me you us them one".split())
 
 _QUOTE_RE = re.compile(r"[\"“”]([^\"“”]+)[\"“”]|(?<!\w)['‘]([^'‘’]+)['’](?!\w)")
 _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
@@ -181,7 +184,14 @@ def extract_mention(
     content = [k for k, f in enumerate(is_filler) if not f]
     if not content:
         return None
-    return " ".join(tokens[content[0] : content[-1] + 1])
+    # Keep a title-like filler word at the edges for fuzzy matching
+    # ("schindlers list", "there will be bloood").
+    start, end = content[0], content[-1] + 1
+    if start > 0 and tokens[start - 1].lower() in _TITLE_LEADERS:
+        start -= 1
+    if end < n and tokens[end].lower() in _TITLE_TRAILERS:
+        end += 1
+    return " ".join(tokens[start:end])
 
 
 def _link(
@@ -244,15 +254,19 @@ def _build_groups(
                 cues.append(tokens[j][1])
                 j += 1
             mention = other = None
+            mention_neg = False
             if j < len(tokens) and tokens[j][0] == "S":
                 mention = tokens[j][1]
                 j += 1
                 if yes_no and pending:
                     other = pending.pop()[0]
             elif pending:
-                mention = pending.pop()[0]
+                # "do not have Michael Caine in the cast": the "not" came before the name.
+                mention, mention_neg = pending.pop()
+            elif groups and neg:
+                mention = groups[-1].mention  # "direct but not write": the same person
             if mention:
-                groups.append(_Group(cues, mention, other, neg))
+                groups.append(_Group(cues, mention, other, neg or mention_neg))
             neg = False
             i = j
         else:
@@ -358,10 +372,26 @@ def _absorb_year_context(items: list[tuple]) -> None:
         del items[-2:]
 
 
+def _negates_year(items: list[tuple]) -> bool:
+    """Drop a "not" that negates the year filter right after it ("not
+    released in the 2000s"); True if there was one."""
+    k = len(items) - 1
+    while k >= 0 and items[k][0] == "S" and all(
+        t.lower() in FILLERS for t in _clean_tokens(items[k][1])
+    ):
+        k -= 1
+    if k >= 0 and items[k] == ("N",):
+        del items[k]
+        return True
+    return False
+
+
 def parse_question(
     question: str, graph: Graph, index: EntityIndex, lexicon: Lexicon
 ) -> Intent | None:
     """Parse `question` into an intent, or None if it can't be understood."""
+    if not any(c.islower() for c in question):
+        question = question.lower()  # ALL CAPS: capitals would look like titles ("THE DIRECTOR")
     masked, protected = _mask(question, index, graph, lexicon.genre_words)
     low = masked.lower()
     spans = lexicon.scan(low)
@@ -371,6 +401,7 @@ def parse_question(
     sort = None
     limit = None
     years: list[tuple[str, int]] = []
+    not_years: list[list[tuple[str, int]]] = []
     pos = 0
     for span in spans:
         items.append(("S", low[pos : span.start]))
@@ -391,7 +422,10 @@ def parse_question(
             limit = span.payload
         elif span.kind == "year":
             _absorb_year_context(items)
-            years.extend(span.payload)
+            if _negates_year(items):
+                not_years.append(list(span.payload))
+            else:
+                years.extend(span.payload)
     items.append(("S", low[pos:]))
     if any(i[0] == "C" and not isinstance(i[1], WeakCue) for i in items):
         # A weak cue ("made") is only filler next to a stronger relation word.
@@ -427,7 +461,7 @@ def parse_question(
             return None
         constraints.append(Constraint(found[1], found[0], negated))
 
-    modifiers = bool(count or sort or limit or years)
+    modifiers = bool(count or sort or limit or years or not_years)
     single_lookup = (
         len(resolved) == 1
         and not constraints
@@ -436,6 +470,7 @@ def parse_question(
         and not any(h.inverse for h in resolved[0][1])
         and not sort
         and not years
+        and not not_years
         and not (count and resolved[0][1][0].inverse)
     )
     if single_lookup:
@@ -450,13 +485,13 @@ def parse_question(
         return None
 
     film_only = (
-        bool(sort or count or years)
+        bool(sort or count or years or not_years)
         or any(c.prop in FILM_PROPS for c in constraints)
         or bool(re.search(r"\b(movie|film)s?\b", low))
     )
     if sort and limit is None:
         limit = 1
-    return Search(constraints, film_only, count, sort, limit, years, exclude)
+    return Search(constraints, film_only, count, sort, limit, years, exclude, not_years)
 
 
 def _ask(graph: Graph, a: URIRef, b: URIRef, alternatives: tuple[URIRef, ...]) -> Ask:

@@ -544,6 +544,58 @@ def test_gibberish_gets_friendly_reply_not_exception(engine):
     assert "couldn't" in reply or "Sorry" in reply
 
 
+@pytest.fixture(scope="module")
+def fix_engine() -> NlqEngine:
+    """Nolan films with a writer, a cast member and dates; names and titles
+    for the typo cases; a film whose director is an "unknown value"."""
+    g = Graph()
+    film = _e("Q11424")
+    for qid, title, date in [("Q1", "Inception", "2010-07-16"), ("Q2", "Dunkirk", "2017-07-21"),
+                             ("Q3", "Following", "1998-09-12")]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), film)
+        _add(g, _e(qid), _p("P57"), _e("Q10"))
+        _add(g, _e(qid), _p("P577"), Literal(date, datatype=XSD.date))
+    _add(g, _e("Q1"), _p("P58"), _e("Q10"))
+    _add(g, _e("Q1"), _p("P161"), _e("Q14"))
+    _label(g, _e("Q10"), "Christopher Nolan")
+    _label(g, _e("Q14"), "Actor One")
+    _label(g, _e("Q19"), "Christopher Olsen")  # as close to "Christopher Nolen" as Nolan
+    _add(g, _e("Q4"), _p("P161"), _e("Q19"))
+    _label(g, _e("Q99"), "The Director")  # would look like a title in ALL CAPS
+    for qid, title, director in [("Q4", "Lucas List", "Q12"), ("Q5", "Lost Film", None)]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), film)
+        unknown = URIRef("http://www.wikidata.org/.well-known/genid/abc123")
+        _add(g, _e(qid), _p("P57"), _e(director) if director else unknown)
+    _label(g, _e("Q12"), "George Lucas")
+    return build_engine(g)
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        # Simple negation: a second relation, a name before its cue, a year.
+        ("Which films did Christopher Nolan direct but not write?", {"Dunkirk", "Following"}),
+        ("Which films directed by Christopher Nolan do not have Actor One in the cast?",
+         {"Dunkirk", "Following"}),
+        ("Which films directed by Christopher Nolan didnt star Actor One?", {"Dunkirk", "Following"}),
+        ("Which films directed by Christopher Nolan were not released in the 2010s?", {"Following"}),
+        # Typos: a tie between two names, swapped letters, a title ending in a filler word.
+        ("How many films did Christopher Nolen direct?", {"3"}),
+        ("Who directed Dunkrik?", {"Christopher Nolan"}),
+        ("Who directed Lucass List?", {"George Lucas"}),
+        ("WHO IS THE DIRECTOR OF INCEPTION?", {"Christopher Nolan"}),
+    ],
+)
+def test_general_question_fixes(fix_engine, question, expected):
+    assert _items(answer(fix_engine, question)) == expected
+
+
+def test_unknown_value_is_not_shown_as_a_url(fix_engine):
+    assert answer(fix_engine, "Who directed Lost Film?") == "I couldn't find an answer to that."
+
+
 # (question, substrings that must all appear in the reply)
 REAL_CASES = [
     # Course slide examples

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from rdflib import Graph, URIRef
 from rdflib.namespace import RDFS
 from rapidfuzz import fuzz, process
+from rapidfuzz.distance import OSA
 
 WD_NS = "http://www.wikidata.org/entity/"
 FILM = URIRef(WD_NS + "Q11424")
@@ -94,16 +95,26 @@ class EntityIndex:
         return bool(self.candidates(text))
 
     def fuzzy_candidates(self, text: str) -> list[URIRef]:
-        """Best fuzzy-matching candidates for `text` (empty if none close)."""
+        """Best fuzzy-matching candidates for `text` (empty if none close).
+
+        All labels tied with the best score are kept ("Christopher Nolen" is
+        as close to "Christopher Nolan" as to "Christopher Olsen"); the caller
+        ranks them by how well they fit the question.
+        """
         key = normalize(text)
         if len(key) < 4:
             return []
         if self._keys is None:
             self._keys = list(self.by_key)
-        hit = process.extractOne(
-            key, self._keys, scorer=fuzz.ratio, score_cutoff=FUZZY_CUTOFF
+        hits = process.extract(
+            key, self._keys, scorer=fuzz.ratio, score_cutoff=FUZZY_CUTOFF, limit=10
         )
-        return list(self.by_key[hit[0]]) if hit else []
+        if not hits and len(key) <= 10:
+            # Short names: one typo, two swapped letters included ("Pyscho"),
+            # already falls below the ratio cut-off.
+            hits = process.extract(key, self._keys, scorer=OSA.distance, score_cutoff=1, limit=10)
+        best = hits[0][1] if hits else None
+        return [e for label, score, _ in hits if score == best for e in self.by_key[label]]
 
 
 def build_entity_index(
