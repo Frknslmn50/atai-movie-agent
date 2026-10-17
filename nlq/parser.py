@@ -56,6 +56,11 @@ _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
 _LINK_PROPS = [_p(n) for n in "P136 P495 P364 P57 P58 P161 P162 P86 P272 P750 P840 P915 P921".split()]
 _P_DIRECTOR = _p("P57")
 _P_CAST = _p("P161")
+# Answers a when-/where-question may get from a cue with both kinds.
+_DATE_PROPS = {_p("P569"), _p("P570")}
+_PLACE_PROPS = {_p("P19"), _p("P20")}
+_NO_LINK = URIRef("urn:atai:no-link")  # a property no triple uses: the ASK answers "No."
+_DATE_QUESTION_RE = re.compile(r"^\W*when\b|\b(?:what|which) (?:year|date)\b")
 
 
 def _mask(
@@ -266,6 +271,8 @@ def _build_groups(
             cues = [tokens[i][1]]
             j = i + 1
             while j < len(tokens) and tokens[j][0] == "C":
+                if pending and j + 1 < len(tokens) and tokens[j + 1][0] == "S":
+                    break  # "did X direct starring Y": X directed, Y stars
                 cues.append(tokens[j][1])
                 j += 1
             mention = other = None
@@ -292,8 +299,13 @@ def _build_groups(
     return groups, loose, genres
 
 
-def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
-    """Pick a concrete property and direction per cue by looking at the graph."""
+def _resolve_hops(
+    graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]], repair: bool = True
+):
+    """Pick a concrete property and direction per cue by looking at the graph.
+
+    Without `repair` a relation with no data stays as asked (a when-question
+    must not turn into a list of films)."""
     frontier = {entity}
     hops: list[Hop] = []
     for pos, alternatives in enumerate(reversed(cues)):
@@ -312,7 +324,7 @@ def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
             # The cue's relation has no data for this entity ("produced in
             # the United States": a country is no producer). Ask the graph
             # what the entity is a value of instead (country of origin).
-            repaired = _infer_constraint_prop(graph, entity) if pos == 0 else None
+            repaired = _infer_constraint_prop(graph, entity) if pos == 0 and repair else None
             hops.append(Hop(repaired, inverse=True) if repaired else Hop(alternatives[0]))
             break
         hops.append(chosen)
@@ -449,10 +461,14 @@ def parse_question(
     first_word = low.split()[0] if low.split() else ""
     yes_no = first_word in _YES_NO_STARTERS
     groups, loose, genres = _build_groups(items, index, protected, yes_no)
+    if yes_no and not groups:
+        ask = _ask_without_cue(graph, index, loose, genres)
+        if ask is not None:
+            return ask
 
     resolved: list[tuple[URIRef, list[Hop], bool]] = []
     for group in groups:
-        hints = set(group.cues[-1])
+        hints = set(_fit_question_word(group.cues, low)[-1])
         entity = _link(group.mention, index, graph, hints)
         if entity is None:
             return None
@@ -460,7 +476,9 @@ def parse_question(
             other = _link(group.other, index, graph, hints)
             if other is not None:
                 return _ask(graph, entity, other, group.cues[0])
-        resolved.append((entity, _resolve_hops(graph, entity, group.cues), group.negated))
+        cues = _fit_question_word(group.cues, low)
+        hops = _resolve_hops(graph, entity, cues, repair=not _DATE_QUESTION_RE.search(low))
+        resolved.append((entity, hops, group.negated))
 
     constraints: list[Constraint] = [
         Constraint(P_GENRE, genre, negated) for genre, negated in genres
@@ -507,6 +525,37 @@ def parse_question(
     if sort and limit is None:
         limit = 1
     return Search(constraints, film_only, count, sort, limit, years, exclude, not_years)
+
+
+def _fit_question_word(cues: list[tuple[URIRef, ...]], low: str) -> list[tuple[URIRef, ...]]:
+    """"When ..." keeps the date alternatives of the answer relation, "Where ..."
+    the place ones ("born" is a birthplace or a date of birth)."""
+    keep = _DATE_PROPS if low.startswith("when") else _PLACE_PROPS if low.startswith("where") else None
+    fitting = tuple(p for p in cues[0] if keep and p in keep)
+    return [fitting] + cues[1:] if fitting else cues
+
+
+def _ask_without_cue(
+    graph: Graph, index: EntityIndex, loose: list[tuple[str, bool]], genres: list
+) -> Ask | None:
+    """Yes/no questions without a relation word: "Is Inception a comedy?" (a
+    genre phrase), "Was Michael Caine in Inception?" (two names, any relation)."""
+    if len(loose) != 1 or loose[0][1]:
+        return None
+    if len(genres) == 1 and not genres[0][1]:
+        film = _find_film(loose[0][0], index, graph)
+        return Ask(film, P_GENRE, genres[0][0]) if film is not None else None
+    words = loose[0][0].split()
+    for k in range(1, len(words) - 1):
+        left, right = " ".join(words[:k]), " ".join(words[k + 1 :])
+        if words[k].lower() in FILLERS and index.has_exact(left) and index.has_exact(right):
+            a, b = link_entity(left, index, graph), link_entity(right, index, graph)
+            for s, o in ((a, b), (b, a)):
+                prop = next(graph.predicates(s, o), None)
+                if prop is not None:
+                    return Ask(s, prop, o)
+            return Ask(a, _NO_LINK, b)  # no relation at all: "No."
+    return None
 
 
 def _ask(graph: Graph, a: URIRef, b: URIRef, alternatives: tuple[URIRef, ...]) -> Ask:

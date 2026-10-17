@@ -131,9 +131,17 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
     ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won", "wins?", "winning"]),
     ((_p("P1411"),), ["nominated for", "nominations?"]),
     ((P_BOX_OFFICE,), ["box office", "gross(?:ed|es)?", "earn(?:ed|s)?"]),
-    ((_p("P19"),), ["place of birth", "born in", "birthplace", "born"]),
+    ((_p("P19"),), ["place of birth", "born in", "birthplace"]),
+    # "born"/"died": a place or a date; the parser keeps the one the question
+    # word asks for ("When was X born?", "Where did X die?").
+    ((_p("P19"), _p("P569")), ["born"]),
     ((_p("P569"),), ["date of birth", "birthday"]),
     ((_p("P20"),), ["place of death", "died in"]),
+    ((_p("P20"), _p("P570")), ["died", r"die(?=\W*$)", "passed away"]),
+    ((_p("P570"),), ["date of death", "death date"]),
+    ((_p("P22"),), ["father"]),
+    ((_p("P25"),), ["mother"]),
+    ((_p("P40"),), ["children"]),
     ((_p("P26"),), ["spouses?", "married to", "wife", "husband"]),
     ((_p("P106"),), ["occupations?", "professions?", "for a (?:living|job)"]),
     ((_p("P21"),), ["gender", "sex"]),

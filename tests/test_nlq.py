@@ -564,8 +564,14 @@ def fix_engine() -> NlqEngine:
         _add(g, _e(qid), URIRef("http://ddis.ch/atai/rating"), Literal(rating, datatype=XSD.decimal))
     _add(g, _e("Q1"), _p("P1657"), _e("Q50"))
     _add(g, _e("Q1"), _p("P272"), _e("Q51"))
+    _add(g, _e("Q1"), _p("P136"), _e("Q20"))
+    _add(g, _e("Q10"), _p("P19"), _e("Q31"))
+    _add(g, _e("Q10"), _p("P569"), Literal("1970-07-30", datatype=XSD.date))
+    _add(g, _e("Q10"), _p("P22"), _e("Q32"))
+    _add(g, _e("Q10"), _p("P20"), _e("Q31"))  # a place of death, but no date of death
     for qid, label in [("Q10", "Christopher Nolan"), ("Q14", "Actor One"), ("Q15", "Actor Two"),
-                       ("Q50", "PG-13"), ("Q51", "Syncopy")]:
+                       ("Q50", "PG-13"), ("Q51", "Syncopy"), ("Q20", "science fiction film"),
+                       ("Q31", "London"), ("Q32", "Brendan Nolan")]:
         _label(g, _e(qid), label)
     _label(g, _e("Q19"), "Christopher Olsen")  # as close to "Christopher Nolen" as Nolan
     _add(g, _e("Q4"), _p("P161"), _e("Q19"))
@@ -603,6 +609,19 @@ def fix_engine() -> NlqEngine:
         ("How many films did Christopher Nolan direct in total?", {"3"}),
         # Two names joined by "and" are two constraints.
         ("Which films star both Actor One and Actor Two?", {"Inception"}),
+        # A name before two relation words: each relation gets its own name.
+        ("Which films did Christopher Nolan direct starring Actor Two?", {"Inception", "Dunkirk"}),
+        # Yes/no without a relation word.
+        ("Was Actor One in Inception?", {"Yes."}),
+        ("Was Actor One in Dunkirk?", {"No."}),
+        ("Is Inception a science fiction film?", {"Yes."}),
+        ("Is Dunkirk a science fiction film?", {"No."}),
+        # The question word picks the place or the date; a missing date is no film list.
+        ("Where was Christopher Nolan born?", {"London"}),
+        ("When was Christopher Nolan born?", {"1970-07-30"}),
+        ("Where did Christopher Nolan die?", {"London"}),
+        ("When did Christopher Nolan die?", {"I couldn't find an answer to that."}),
+        ("Who is the father of Christopher Nolan?", {"Brendan Nolan"}),
     ],
 )
 def test_general_question_fixes(fix_engine, question, expected):
