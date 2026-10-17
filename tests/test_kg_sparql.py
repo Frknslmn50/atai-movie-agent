@@ -4,10 +4,8 @@
   behavior via an empty graph.
 - One slow integration test: the course's own example SPARQL query
   (Project-Intro slides, Stage 1: "Who are the cast members of the movie
-  'The Atomic Cafe'?") against the real knowledge graph (dataset/graph.nt).
-  Loads the full ~2.4M-triple graph (~2 minutes) via a module-scoped
-  fixture, shared across the tests in this file rather than reloaded per
-  test.
+  'The Atomic Cafe'?") against the real knowledge graph (dataset/graph.nt),
+  loaded once per test run by the session fixture in tests/conftest.py.
 """
 
 import time
@@ -15,8 +13,6 @@ import time
 import pytest
 from rdflib import Graph
 
-from config.settings import load_settings
-from kg.graph import load_graph
 from kg.sparql import (
     NOT_SPARQL_REPLY,
     TIMEOUT_REPLY,
@@ -180,10 +176,9 @@ def test_answer_returns_friendly_message_on_timeout():
 
 
 @pytest.fixture(scope="module")
-def graph():
-    """Load the real knowledge graph once for every test in this module."""
-    settings = load_settings()
-    return load_graph(settings)
+def graph(real_graph):
+    """The real knowledge graph (tests/conftest.py loads it once per run)."""
+    return real_graph
 
 
 @pytest.mark.slow

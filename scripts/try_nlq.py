@@ -17,6 +17,7 @@ from datetime import datetime
 
 from config.settings import Settings
 from kg.graph import load_graph
+from main import default_data_dir
 from nlq.nlq import answer, build_engine
 
 LOG_PATH = os.path.join("logs", "qa_log.jsonl")
@@ -29,10 +30,10 @@ def log(record: dict) -> None:
 
 
 def main() -> None:
-    data_dir = os.getenv("DATA_DIR", "dataset")
-    print(f"Loading graph from {data_dir} (first run ~2 min, then ~15 s from cache)...")
+    data_dir = os.getenv("DATA_DIR") or default_data_dir()
+    print(f"Loading graph from {data_dir} (first run ~2 min, then ~15-30 s from cache)...")
     # Only the data path matters here; no bot credentials are needed.
-    g = load_graph(Settings("", "", "", data_dir))
+    g = load_graph(Settings("", "", "", data_dir), background_cache_write=False)
     e = build_engine(g)
     print("Ready. Type a question (!bad / !good to flag the last answer, quit to exit).")
     last: dict | None = None

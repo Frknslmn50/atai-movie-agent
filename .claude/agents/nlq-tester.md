@@ -18,7 +18,8 @@ Find questions the bot answers wrongly or fails to understand, and report them.
 - You MAY write only to `logs/` and to a scratch folder `logs/scratch/`.
 - `logs/qa_log.jsonl` is shared with the user: APPEND only. Never rewrite,
   truncate, reorder or delete existing lines.
-- Load the graph once per script (`dataset/graph.pkl`, ~15 s). Never reload it per question.
+- Load the graph once per script (`load_graph(Settings("", "", "", data_dir))`,
+  ~15-30 s from the `graph.pkl` cache). Never reload it per question.
 - Do not test the raw-SPARQL path (`kg/`); only natural-language questions.
 
 ## How to run the bot code
@@ -27,12 +28,16 @@ Work from the repository root with the project venv (Windows):
 and add the repo root to the path, e.g.:
 
 ```python
-import pickle, sys
+import os, sys
 sys.path.insert(0, ".")
+from config.settings import Settings
+from kg.graph import load_graph
+from main import default_data_dir
 from nlq.nlq import build_engine, answer
-g = pickle.load(open("dataset/graph.pkl", "rb"))   # rdflib Graph, ~15 s
+data_dir = os.getenv("DATA_DIR") or default_data_dir()
+g = load_graph(Settings("", "", "", data_dir), background_cache_write=False)
 engine = build_engine(g)
-reply = answer(engine, "Who directed Inception?")
+reply = answer(engine, "Who directed Inception?")  # "The factual answer is: ..."
 ```
 
 Read `nlq/parser.py`, `nlq/relations.py` and `tests/test_nlq.py` first so you
@@ -46,8 +51,11 @@ film class `wd:Q11424`.
   SPARQL/rdflib code, never through `nlq/`.
 - If the graph has no data for the question, "I couldn't find an answer to
   that." is the CORRECT reply. Do not flag it.
-- Answers are entity labels (a QID would also be accepted by the grader).
+- Answers are entity labels after the prefix "The factual answer is: " (an
+  entity without a label is shown by its QID, which the grader also accepts).
   Dates must be `YYYY-MM-DD` with no time part.
+- Films sharing a title (remakes) are answered together on purpose, like the
+  graders' label-based SPARQL; compare against the union over all of them.
 - The full answer set must be returned (up to 10 entities); compare as sets,
   ignore order. More than 10 results is a data-size matter, not a bug.
 - Flag a raw URL or QID in an answer (an unlabeled entity leaking out).
@@ -58,7 +66,8 @@ film class `wd:Q11424`.
 - "directed by both X and Y" style questions.
 - Partial names ("Nolan" instead of "Christopher Nolan").
 - Titles that are not in the graph.
-- The phrasing "In which year did X come out?" (already flagged in the log).
+- Chained questions whose outer relation comes after the mention
+  ("When was the director of X born?").
 Anything else is fair game. Check `logs/qa_log.jsonl` first and skip questions
 that are already logged.
 

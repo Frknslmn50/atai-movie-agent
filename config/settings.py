@@ -34,6 +34,18 @@ class MissingSettingError(RuntimeError):
     """Raised when a required `.env` variable is missing or empty."""
 
 
+def find_data_dir(candidates: list[str], base: str, marker: str = "graph.nt") -> str:
+    """First candidate folder that contains `marker`, else the first candidate.
+
+    Relative candidates resolve against `base` (absolute ones are kept).
+    """
+    paths = [os.path.normpath(os.path.join(base, c)) for c in candidates]
+    for path in paths:
+        if os.path.isfile(os.path.join(path, marker)):
+            return path
+    return paths[0]
+
+
 def load_settings(fallbacks: dict[str, str] | None = None) -> Settings:
     """Read settings from the environment (populated from `.env`).
 

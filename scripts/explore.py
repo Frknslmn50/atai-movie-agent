@@ -22,6 +22,7 @@ from rdflib.namespace import RDFS
 from config.settings import Settings
 from kg.graph import load_graph
 from kg.sparql import answer, run_query
+from main import default_data_dir
 
 _PREFIXES = {
     "http://www.wikidata.org/entity/": "wd:",
@@ -35,8 +36,8 @@ _PREFIXES = {
 
 def _load() -> Graph:
     """Load the graph through the shared cache (see `kg.graph.load_graph`)."""
-    data_dir = os.getenv("DATA_DIR", "dataset")
-    return load_graph(Settings("", "", "", data_dir))
+    data_dir = os.getenv("DATA_DIR") or default_data_dir()
+    return load_graph(Settings("", "", "", data_dir), background_cache_write=False)
 
 
 def short(term) -> str:
