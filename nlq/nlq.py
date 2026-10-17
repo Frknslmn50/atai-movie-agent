@@ -128,17 +128,29 @@ def _to_reply(intent, result: QueryResult) -> str:
     return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows[:MAX_ANSWERS]))
 
 
+def _answer_once(engine: NlqEngine, question: str, any_case: bool = False) -> str:
+    intent = parse_question(question, engine.graph, engine.index, engine.lexicon, any_case)
+    if intent is None:
+        return NOT_UNDERSTOOD_REPLY
+    query = build_query(intent, engine.index.film_classes)
+    logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
+    result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
+    return _to_reply(intent, result)
+
+
 def answer(engine: NlqEngine, question: str) -> str:
-    """Answer `question` in natural language; never raises."""
+    """Answer `question` in natural language; never raises.
+
+    A question typed in lowercase (or all caps) is first tried with lowercase
+    titles protected ("who directed the producers?"), then as usual.
+    """
     try:
         question = strip_instruction_prefix(question)
-        intent = parse_question(question, engine.graph, engine.index, engine.lexicon)
-        if intent is None:
-            return NOT_UNDERSTOOD_REPLY
-        query = build_query(intent, engine.index.film_classes)
-        logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
-        result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
-        return _to_reply(intent, result)
+        if question[1:].islower() or question.isupper():
+            reply = _answer_once(engine, question, any_case=True)
+            if reply not in (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY):
+                return reply
+        return _answer_once(engine, question)
     except SparqlTimeoutError:
         return TIMEOUT_REPLY
     except Exception:

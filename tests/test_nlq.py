@@ -582,6 +582,11 @@ def fix_engine() -> NlqEngine:
         unknown = URIRef("http://www.wikidata.org/.well-known/genid/abc123")
         _add(g, _e(qid), _p("P57"), _e(director) if director else unknown)
     _label(g, _e("Q12"), "George Lucas")
+    _label(g, _e("Q6"), "The Producers")
+    _add(g, _e("Q6"), _p("P31"), film)
+    _add(g, _e("Q6"), _p("P57"), _e("Q12"))
+    _label(g, _e("Q7"), "Science Fiction")
+    _add(g, _e("Q7"), _p("P31"), film)
     return build_engine(g)
 
 
@@ -615,6 +620,11 @@ def fix_engine() -> NlqEngine:
         ("Where did Christopher Nolan die?", {"London"}),
         ("When did Christopher Nolan die?", {"I couldn't find an answer to that."}),
         ("Who is the father of Christopher Nolan?", {"Brendan Nolan"}),
+        ("Who directed The Producers?", {"George Lucas"}),
+        ("who directed the producers?", {"George Lucas"}),
+        ("who is the director of inception?", {"Christopher Nolan"}),
+        ("which films did christopher nolan direct that are not science fiction?",
+         {"Dunkirk", "Following"}),
     ],
 )
 def test_general_question_fixes(fix_engine, question, expected):
