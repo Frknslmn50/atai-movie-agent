@@ -66,13 +66,14 @@ def _mask(
     index: EntityIndex,
     graph: Graph,
     reserved: frozenset[str] = frozenset(),
-    any_case: bool = False,
+    any_case: Lexicon | None = None,
 ) -> tuple[str, dict[str, str]]:
     """Replace quoted strings and exact-match capitalised titles by placeholders.
 
     `reserved` are bare genre words: a capitalised film title equal to one
     ("Who directed Drama?") stays a title instead of becoming a genre.
-    With `any_case`, lowercase titles ("the producers") are protected too.
+    With a lexicon in `any_case`, lowercase titles ("the producers") are
+    protected too, except phrases it reads as one genre or cue ("science fiction").
     """
     protected: dict[str, str] = {}
 
@@ -89,19 +90,24 @@ def _mask(
         replaced = False
         first = tokens[i].strip(_EDGE_PUNCT)
         starts_title = (
-            any_case or first[:1].isupper() or first[:1].isdigit()
+            any_case is not None or first[:1].isupper() or first[:1].isdigit()
         ) and first.lower() not in _QUESTION_WORDS
         if starts_title:
             for j in range(min(len(tokens), i + 8), i + 1, -1):
                 span = [t.strip(_EDGE_PUNCT) for t in tokens[i:j]]
-                inner_ok = any_case or all(
+                inner_ok = any_case is not None or all(
                     w[:1].isupper() or w[:1].isdigit() or w.lower() in _SMALL_WORDS
                     for w in span
                 )
                 last_small = span[-1].lower() in _SMALL_WORDS
-                if inner_ok and not last_small and index.has_exact(" ".join(span)):
+                phrase = " ".join(span)
+                if inner_ok and not last_small and index.has_exact(phrase):
+                    if any_case is not None and any(
+                        s.start == 0 and s.end >= len(phrase) for s in any_case.scan(phrase.lower())
+                    ):
+                        continue
                     token = f"qzent{len(protected)}z"
-                    protected[token] = " ".join(span)
+                    protected[token] = phrase
                     trailing = tokens[j - 1][len(tokens[j - 1].rstrip(_EDGE_PUNCT)) :]
                     out.append(token + trailing)
                     i = j
@@ -419,7 +425,9 @@ def parse_question(
     """
     if not any(c.islower() for c in question):
         question = question.lower()
-    masked, protected = _mask(question, index, graph, lexicon.genre_words, any_case)
+    masked, protected = _mask(
+        question, index, graph, lexicon.genre_words, lexicon if any_case else None
+    )
     low = masked.lower()
     spans = lexicon.scan(low)
 

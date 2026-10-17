@@ -141,18 +141,16 @@ def _answer_once(engine: NlqEngine, question: str, any_case: bool = False) -> st
 def answer(engine: NlqEngine, question: str) -> str:
     """Answer `question` in natural language; never raises.
 
-    A question typed in lowercase (or all caps) that gets no answer is tried
-    once more with lowercase titles protected ("who directed the producers?").
+    A question typed in lowercase (or all caps) is first tried with lowercase
+    titles protected ("who directed the producers?"), then as usual.
     """
     try:
         question = strip_instruction_prefix(question)
-        reply = _answer_once(engine, question)
-        failed = (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY)
-        if reply in failed and (question[1:].islower() or question.isupper()):
-            retry = _answer_once(engine, question, any_case=True)
-            if retry not in failed:
-                reply = retry
-        return reply
+        if question[1:].islower() or question.isupper():
+            reply = _answer_once(engine, question, any_case=True)
+            if reply not in (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY):
+                return reply
+        return _answer_once(engine, question)
     except SparqlTimeoutError:
         return TIMEOUT_REPLY
     except Exception:

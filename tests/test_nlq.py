@@ -585,6 +585,8 @@ def fix_engine() -> NlqEngine:
     _label(g, _e("Q6"), "The Producers")
     _add(g, _e("Q6"), _p("P31"), film)
     _add(g, _e("Q6"), _p("P57"), _e("Q12"))
+    _label(g, _e("Q7"), "Science Fiction")
+    _add(g, _e("Q7"), _p("P31"), film)
     return build_engine(g)
 
 
@@ -621,6 +623,8 @@ def fix_engine() -> NlqEngine:
         ("Who directed The Producers?", {"George Lucas"}),
         ("who directed the producers?", {"George Lucas"}),
         ("who is the director of inception?", {"Christopher Nolan"}),
+        ("which films did christopher nolan direct that are not science fiction?",
+         {"Dunkirk", "Following"}),
     ],
 )
 def test_general_question_fixes(fix_engine, question, expected):
