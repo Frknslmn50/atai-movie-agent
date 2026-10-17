@@ -50,6 +50,7 @@ class Search:
     sort: tuple[URIRef, str] | None = None
     limit: int | None = None
     years: list[tuple[str, int]] = field(default_factory=list)
+    exclude: list[URIRef] = field(default_factory=list)  # "except Rushmore"
 
 
 @dataclass

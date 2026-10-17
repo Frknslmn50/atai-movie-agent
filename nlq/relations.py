@@ -17,6 +17,7 @@ from rdflib import Graph, URIRef
 from rdflib.namespace import RDFS
 
 from nlq.entities import normalize
+from nlq.genres import GenreIndex
 
 WDT = "http://www.wikidata.org/prop/direct/"
 DDIS_RATING = URIRef("http://ddis.ch/atai/rating")
@@ -48,12 +49,16 @@ FILM_PROPS = {
 
 # (alternative properties, phrases/regexes). Longest phrase wins on overlap.
 _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
-    ((P_DIRECTOR,), ["directed by", "directors?", "directed", "directing", "directs?"]),
+    ((P_DIRECTOR,), [
+        "directed by", "directors?", "directed", "directing", "directs?",
+        "directors? behind", "filmmakers?", "helmed by", "helmed",
+    ]),
     (
         (P_SCREENWRITER,),
         [
             "written by", "screenplays?", "screenwriters?", "screen writers?",
             "scriptwriters?", "writers?", "wrote", "written", "writes?",
+            "scripts?", "scripted by", "credited with writing", "credited as (?:a )?writer", "penned",
         ],
     ),
     ((P_PRODUCER,), ["produced by", "producers?", "produced", "produces?"]),
@@ -62,19 +67,37 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
         [
             "starring", "starred in", "stars in", "star in", "starred", "stars?",
             "acted in", "acts in", "act in", "actors?", "actresses", "actress",
-            "cast members?", "cast", "appear(?:ed|s)? in", "featuring",
-            "played in", "plays? in",
+            "cast members?", "cast", "appear(?:ed|s|ing)?(?: in)?", "featuring",
+            "(?:is |are |was |were )?featured(?: in)?", "features?(?! films?)",
+            "act(?:ed|s|ing)?(?: in)?", "played in", "plays? in",
+            "who(?:'s|’s| is| are| was| were) in",
         ],
     ),
-    ((P_GENRE,), ["genres?", "kinds? of (?:movie|film)s?", "types? of (?:movie|film)s?"]),
+    ((P_GENRE,), [
+        "genres?", "kinds? of (?:movie|film)s?", "types? of (?:movie|film)s?",
+        "classified as", "categori[sz]ed as",
+    ]),
     (
         (P_DATE,),
         [
             "release dates?", "released", "come out", "came out", "comes out",
             "premiered?", "publication dates?", "published",
+            "hit (?:the )?(?:theat(?:er|re)s?|cinemas?)",
+            "(?:on )?(?:what|which) (?:date|day)", "(?:in )?(?:what|which) year",
         ],
     ),
     ((P_ORIGIN, P_CITIZEN, _p("P17")), ["countries", "country"]),
+    # Same alternatives as "country", so "originates from which country" merges
+    # into one relation instead of a two-step chain.
+    (
+        (P_ORIGIN, P_CITIZEN, _p("P17")),
+        [
+            "(?:comes?|came|originat(?:es?|ed|ing))(?: from)?",
+            # "where is Parasite from": "where" only counts as a country question
+            # when "from" follows, so "where was X born" is not affected.
+            r"where(?:'s|’s| is| are| was)(?=[^?]*\bfrom\b)",
+        ],
+    ),
     ((P_ORIGIN,), ["countries of origin", "country of origin", "origin countries"]),
     (
         (P_CITIZEN,),
@@ -83,23 +106,33 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
             "citizenship", "citizens? of",
         ],
     ),
-    ((P_LANGUAGE, _p("P1412")), ["original languages?", "languages?"]),
+    ((P_LANGUAGE, _p("P1412")), ["original languages?", "languages?", "speaks?", "spoken", "spoke"]),
     ((_p("P345"),), ["imdb ids?", "imdb"]),
-    ((_p("P86"),), ["composed by", "composers?", "composed", "music by", "music", "score"]),
+    ((_p("P86"),), [
+        "composed by", "composers?", "composed", "music by", "music", "score",
+        "soundtracks?", "(?:wrote|write|writes|written) (?:the )?(?:music|score|soundtrack)",
+    ]),
     ((_p("P344"),), ["directors? of photography", "cinematograph(?:er|ers|y)"]),
     ((_p("P1040"),), ["film editors?", "edited by", "editors?", "edited"]),
     ((_p("P272"),), ["production compan(?:y|ies)", "studios?"]),
     ((_p("P750"),), ["distributed by", "distributors?", "distributed"]),
-    ((_p("P840"),), ["narrative locations?", "set in", "takes? place in"]),
+    (
+        (_p("P840"),),
+        [
+            "narrative locations?", "set in", "takes? place in",
+            # "Where is Little Men set?": where + a trailing "set".
+            r"where(?:'s|’s| is| was)(?=[^?]*\bset\b)", r"set(?=\s*\??\s*$)",
+        ],
+    ),
     ((_p("P915"),), ["filming locations?", "filmed in", "shot in", "filmed", "shot"]),
-    ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won"]),
+    ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won", "wins?", "winning"]),
     ((_p("P1411"),), ["nominated for", "nominations?"]),
-    ((P_BOX_OFFICE,), ["box office", "grossed"]),
+    ((P_BOX_OFFICE,), ["box office", "gross(?:ed|es)?", "earn(?:ed|s)?"]),
     ((_p("P19"),), ["place of birth", "born in", "birthplace", "born"]),
     ((_p("P569"),), ["date of birth", "birthday"]),
     ((_p("P20"),), ["place of death", "died in"]),
     ((_p("P26"),), ["spouses?", "married to", "wife", "husband"]),
-    ((_p("P106"),), ["occupations?", "professions?"]),
+    ((_p("P106"),), ["occupations?", "professions?", "for a (?:living|job)"]),
     ((_p("P21"),), ["gender", "sex"]),
     ((_p("P69"),), ["educated at", "studied at", "alma mater", "universit(?:y|ies)"]),
     ((DDIS_RATING,), ["ratings?", "rated"]),
@@ -128,21 +161,41 @@ _NUM = r"\d{1,2}|" + "|".join(_NUMBER_WORDS)
 _SUPERLATIVE = (
     r"highest|best|top|lowest|worst|earliest|oldest|latest|newest|most recent"
 )
+# More ways to ask for a sort. "top N rated" carries its own N (group "n"),
+# otherwise the "top N" would be read as a limit with nothing to sort by.
+_SORT_CUES += [
+    (r"(?:released|came out|premiered) (?:first|earliest)", P_DATE, "ASC"),
+    (r"(?:released|came out|premiered) (?:last|latest)", P_DATE, "DESC"),
+    (rf"top\s+(?P<n>{_NUM})\s+rated", DDIS_RATING, "DESC"),
+]
 _LIMIT_RE = re.compile(
     rf"top\s+(?:{_NUM})\b|\b(?:{_NUM})\b(?=\s+(?:{_SUPERLATIVE}))"
 )
 _NEG_RE = re.compile(
     r"(?<=\w)n['’]t\b|\bnot\b|\bwithout\b|\bexcept\b|\bexcluding\b"
-    r"|\bother than\b|\bnever\b"
+    r"|\bother than\b|\bnever\b|\bapart from\b|\bbesides\b|\bbut not\b"
+    r"|\bnon[\s-]+(?=\w)"
+    # "no war films": only when films/movies follow, so a lowercase title like
+    # "no country for old men" is not read as a negation.
+    r"|\bno\b(?=\s+\w[\w\s-]*?\s+(?:films?|movies?)\b)"
 )
 _COUNT_RE = re.compile(r"\bhow many\b|\bnumber of\b|\bcount\b")
-_YEAR_RE = re.compile(
-    r"\b(after|since|before|prior to|until|in|from|during)\s+(?:the year\s+)?(\d{4})\b"
+_YEAR_RANGE_RE = re.compile(
+    r"\b(?:between|from)\s+(?:the\s+year\s+)?(\d{4})\s+(?:and|to|until|through|-)\s+(\d{4})\b"
 )
-_DECADE_RE = re.compile(r"(?:in |from )?(?:the )?(\d{3})0'?s")
+_YEAR_ONWARD_RE = re.compile(r"\b(?:from|since|after)\s+(\d{4})\s+on(?:wards?)?\b")
+_YEAR_RE = re.compile(
+    r"\b(after|since|before|prior to|until|through|up to|by|in|from|during)"
+    r"\s+(?:the\s+year\s+)?(\d{4})\b"
+)
+# "the 1950s", "in 1950's", "the 90s": two-digit decades only for 30s-90s.
+_DECADE_RE = re.compile(
+    r"\b(?:(?:in|from|of|during)\s+)?(?:the\s+)?(?:(\d{3})0|(?<!\d)'?([3-9])0)'?s\b"
+)
 _YEAR_OPS = {
     "after": ">", "since": ">=", "before": "<", "prior to": "<",
-    "until": "<", "in": "=", "from": "=", "during": "=",
+    "until": "<=", "through": "<=", "up to": "<=", "by": "<=",
+    "in": "=", "from": "=", "during": "=",
 }
 
 # Property labels too generic to be useful as free-standing cues.
@@ -155,13 +208,27 @@ _LABEL_CUE_BLOCKLIST = {
 }
 
 
+class WeakCue(tuple):
+    """A relation cue that only counts when no stronger relation word is present.
+
+    "Who made Parasite?" means its director, but in "In which country was
+    Parasite made?" the word "made" is just filler: the country word carries
+    the relation. The parser drops weak cues whenever a strong cue exists.
+    """
+
+
+_WEAK_CUES: list[tuple[WeakCue, list[str]]] = [
+    (WeakCue((P_DIRECTOR,)), ["made by", "made", "makes?", "making"]),
+]
+
+
 @dataclass(frozen=True)
 class Span:
     """A recognised modifier or relation cue covering text[start:end]."""
 
     start: int
     end: int
-    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year"
+    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year" | "genre"
     payload: object = None
     priority: int = 0
 
@@ -174,15 +241,27 @@ def _compile(phrases: list[str]) -> re.Pattern:
 class Lexicon:
     """Compiled cue patterns, built once at startup."""
 
-    def __init__(self, graph: Graph | None = None) -> None:
+    def __init__(
+        self, graph: Graph | None = None, film_classes: frozenset[URIRef] | None = None
+    ) -> None:
         self._cue_patterns = [
-            (props, _compile(phrases)) for props, phrases in _RELATION_CUES
+            (props, _compile(phrases)) for props, phrases in _RELATION_CUES + _WEAK_CUES
         ]
         self._sort_patterns = [
             (re.compile(r"(?<!\w)(?:" + rx + r")(?!\w)"), prop, direction)
             for rx, prop, direction in _SORT_CUES
         ]
-        self._label_cues = self._build_label_cues(graph) if graph is not None else None
+        label_cues = self._build_label_cues(graph) if graph is not None else None
+        # No property labels at all (e.g. a tiny graph): an empty pattern would
+        # match empty text everywhere, so there are no label cues then.
+        self._label_cues = label_cues if label_cues and label_cues[1] else None
+        self._genres = GenreIndex(graph, film_classes) if graph is not None else None
+
+    @property
+    def genre_words(self) -> frozenset[str]:
+        """Bare genre words ("drama", "comedies"); single-word titles equal to
+        one of these must stay titles ("Who directed Drama?")."""
+        return self._genres.bare_words if self._genres is not None else frozenset()
 
     @staticmethod
     def _build_label_cues(graph: Graph) -> tuple[re.Pattern, dict[str, URIRef]]:
@@ -201,19 +280,32 @@ class Lexicon:
         found: list[Span] = []
         for rx, prop, direction in self._sort_patterns:
             for m in rx.finditer(text):
-                found.append(Span(m.start(), m.end(), "sort", (prop, direction), 0))
+                top_n = m.groupdict().get("n")
+                limit = _parse_limit(top_n) if top_n else None
+                found.append(Span(m.start(), m.end(), "sort", (prop, direction, limit), 0))
         for m in _LIMIT_RE.finditer(text):
             found.append(Span(m.start(), m.end(), "limit", _parse_limit(m.group()), 0))
         for m in _COUNT_RE.finditer(text):
             found.append(Span(m.start(), m.end(), "count", None, 0))
         for m in _NEG_RE.finditer(text):
             found.append(Span(m.start(), m.end(), "neg", None, 0))
+        for m in _YEAR_RANGE_RE.finditer(text):
+            payload = [(">=", int(m.group(1))), ("<=", int(m.group(2)))]
+            found.append(Span(m.start(), m.end(), "year", payload, 0))
+        for m in _YEAR_ONWARD_RE.finditer(text):
+            found.append(Span(m.start(), m.end(), "year", [(">=", int(m.group(1)))], 0))
         for m in _YEAR_RE.finditer(text):
             payload = [(_YEAR_OPS[m.group(1)], int(m.group(2)))]
             found.append(Span(m.start(), m.end(), "year", payload, 0))
         for m in _DECADE_RE.finditer(text):
-            start = int(m.group(1)) * 10
+            start = int(m.group(1)) * 10 if m.group(1) else 1900 + int(m.group(2)) * 10
             found.append(Span(m.start(), m.end(), "year", [(">=", start), ("<", start + 10)], 0))
+        if self._genres is not None:
+            for start, end, genre in self._genres.scan(text):
+                # Lower priority than relation cues: on the very same words
+                # ("soundtrack" is also a genre) the relation reading wins;
+                # a longer genre phrase still beats a shorter cue.
+                found.append(Span(start, end, "genre", genre, 2))
         for props, rx in self._cue_patterns:
             for m in rx.finditer(text):
                 found.append(Span(m.start(), m.end(), "cue", props, 1))

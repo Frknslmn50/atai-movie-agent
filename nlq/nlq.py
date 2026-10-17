@@ -13,8 +13,8 @@ from kg.sparql import (
     format_answer,
     run_query,
 )
-from nlq.entities import EntityIndex, build_entity_index
-from nlq.intents import Lookup
+from nlq.entities import EntityIndex, build_entity_index, build_film_classes
+from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
 from nlq.sparql_builder import build_query
@@ -37,6 +37,11 @@ _INSTRUCTION_PREFIX = re.compile(
 
 _TIME_SUFFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:Z|[+-]00:00)?$")
 QUERY_TIMEOUT_SECONDS = 20.0
+WD_ENTITY_PREFIX = "http://www.wikidata.org/entity/"
+# The task says no graded question needs more than 10 answers. Replies are
+# cut at 15 (a margin of 5) so that "Which films are comedies?" doesn't send
+# thousands of names in one chat message.
+MAX_ANSWERS = 15
 
 
 @dataclass
@@ -50,7 +55,10 @@ class NlqEngine:
 
 def build_engine(graph: Graph) -> NlqEngine:
     """Index the graph's labels and relations (a few seconds, once)."""
-    return NlqEngine(graph, build_entity_index(graph), Lexicon(graph))
+    film_classes = build_film_classes(graph)
+    return NlqEngine(
+        graph, build_entity_index(graph, film_classes), Lexicon(graph, film_classes)
+    )
 
 
 def strip_instruction_prefix(question: str) -> str:
@@ -60,8 +68,14 @@ def strip_instruction_prefix(question: str) -> str:
 
 
 def _clean(value: object) -> str:
-    """Render a result value; dates lose their meaningless midnight time."""
+    """Render a result value for the reply.
+
+    Dates lose their meaningless midnight time, and an entity without a
+    label (it comes back as its URL) is shown as its bare ID, e.g. `Q110929386`.
+    """
     text = str(value)
+    if text.startswith(WD_ENTITY_PREFIX):
+        return text[len(WD_ENTITY_PREFIX) :]
     match = _TIME_SUFFIX.match(text)
     if match:
         return match.group(1)
@@ -70,15 +84,43 @@ def _clean(value: object) -> str:
     return text
 
 
+def _limit_with_ties(rows: list, limit: int) -> list[str]:
+    """First `limit` distinct answers of a sorted result, plus any tied with the last.
+
+    `rows` are (answer, sort value) in sorted order. "Earliest film after
+    1990" has dozens of films sharing the year-only date 1991-01-01; all of
+    them are correct answers, so none is dropped (up to MAX_ANSWERS).
+    """
+    kept: list[str] = []
+    boundary = None
+    for row in rows:
+        if row[0] is None:
+            continue
+        text, sort_value = _clean(row[0]), _clean(row[1])
+        if text in kept:
+            continue
+        if len(kept) >= limit and sort_value != boundary:
+            break
+        kept.append(text)
+        if len(kept) == limit:
+            boundary = sort_value
+        if len(kept) >= MAX_ANSWERS:
+            break
+    return kept
+
+
 def _to_reply(intent, result: QueryResult) -> str:
     if result.query_type == "ASK":
         return format_answer(result)
+    if isinstance(intent, Search) and intent.sort and intent.limit:
+        rows = [(text,) for text in _limit_with_ties(result.rows, intent.limit)]
+        return format_answer(QueryResult("SELECT", rows)) if rows else NO_ANSWER_REPLY
     rows = [(_clean(r[0]),) for r in result if r[0] is not None]
     if isinstance(intent, Lookup) and intent.count:
         return str(len(rows))
     if not rows:
         return NO_ANSWER_REPLY
-    return format_answer(QueryResult("SELECT", rows))
+    return format_answer(QueryResult("SELECT", rows[:MAX_ANSWERS]))
 
 
 def answer(engine: NlqEngine, question: str) -> str:
@@ -88,7 +130,7 @@ def answer(engine: NlqEngine, question: str) -> str:
         intent = parse_question(question, engine.graph, engine.index, engine.lexicon)
         if intent is None:
             return NOT_UNDERSTOOD_REPLY
-        query = build_query(intent)
+        query = build_query(intent, engine.index.film_classes)
         logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
         result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
         return _to_reply(intent, result)

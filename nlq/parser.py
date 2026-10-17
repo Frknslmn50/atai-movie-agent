@@ -19,9 +19,10 @@ from dataclasses import dataclass
 
 from rdflib import Graph, URIRef
 
-from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity
+from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
-from nlq.relations import FILM_PROPS, Lexicon, _p
+from nlq.genres import P_GENRE
+from nlq.relations import FILM_PROPS, P_DATE, Lexicon, WeakCue, _p
 
 FILLERS = frozenset(
     """
@@ -32,6 +33,8 @@ FILLERS = frozenset(
     movie movies film films one ones all every any some other than
     i you we they he she
     receive receives received receiving
+    belong belongs belonging genre genres
+    feature features originally
     """.split()
 )
 _YES_NO_STARTERS = frozenset(
@@ -39,6 +42,7 @@ _YES_NO_STARTERS = frozenset(
 )
 _SMALL_WORDS = frozenset("of the and in a an on at for to de la le vs and".split())
 _QUESTION_WORDS = frozenset("who whom whose what which when where how why".split())
+_GENRE_NOUNS = frozenset("film films movie movies genre".split())
 
 _QUOTE_RE = re.compile(r"[\"“”]([^\"“”]+)[\"“”]|(?<!\w)['‘]([^'‘’]+)['’](?!\w)")
 _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
@@ -46,10 +50,21 @@ _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
 # Property priority for inferring what an unlabeled entity ("comedy films")
 # means as a constraint on films.
 _LINK_PROPS = [_p(n) for n in "P136 P495 P364 P57 P58 P161 P162 P86 P272 P750 P840 P915 P921".split()]
+_P_DIRECTOR = _p("P57")
+_P_CAST = _p("P161")
 
 
-def _mask(question: str, index: EntityIndex, graph: Graph) -> tuple[str, dict[str, str]]:
-    """Replace quoted strings and exact-match capitalised titles by placeholders."""
+def _mask(
+    question: str,
+    index: EntityIndex,
+    graph: Graph,
+    reserved: frozenset[str] = frozenset(),
+) -> tuple[str, dict[str, str]]:
+    """Replace quoted strings and exact-match capitalised titles by placeholders.
+
+    `reserved` are bare genre words: a capitalised film title equal to one
+    ("Who directed Drama?") stays a title instead of becoming a genre.
+    """
     protected: dict[str, str] = {}
 
     def quote(m: re.Match) -> str:
@@ -83,11 +98,13 @@ def _mask(question: str, index: EntityIndex, graph: Graph) -> tuple[str, dict[st
                     i = j
                     replaced = True
                     break
+        next_word = tokens[i + 1].strip(_EDGE_PUNCT).lower() if i + 1 < len(tokens) else ""
         if (
             not replaced
             and i > 0
             and first[:1].isupper()
-            and first.lower() in FILLERS
+            and (first.lower() in FILLERS or first.lower() in reserved)
+            and next_word not in _GENRE_NOUNS  # "Western films": a genre, not the title
             and _is_film(index, graph, first)
         ):
             # Filler-like title in mid-sentence ("Who directed Her?").
@@ -126,7 +143,7 @@ def _singular_variants(span: str) -> list[str]:
 
 
 def _is_film(index: EntityIndex, graph: Graph, span: str) -> bool:
-    return any((c, INSTANCE_OF, FILM) in graph for c in index.candidates(span))
+    return any(is_film(graph, c, index.film_classes) for c in index.candidates(span))
 
 
 def extract_mention(
@@ -188,8 +205,12 @@ class _Group:
 
 def _build_groups(
     items: list[tuple], index: EntityIndex, protected: dict[str, str], yes_no: bool
-) -> tuple[list[_Group], list[tuple[str, bool]]]:
-    """Pair relation cues with mentions. Returns (groups, cue-less mentions)."""
+) -> tuple[list[_Group], list[tuple[str, bool]], list[tuple[URIRef, bool]]]:
+    """Pair relation cues with mentions.
+
+    Returns (groups, cue-less mentions, genre phrases). Each genre phrase
+    carries whether a negation word ("not", "without"...) came just before it.
+    """
     tokens: list[tuple] = []
     for item in items:
         if item[0] == "S":
@@ -203,6 +224,7 @@ def _build_groups(
 
     groups: list[_Group] = []
     loose: list[tuple[str, bool]] = []
+    genres: list[tuple[URIRef, bool]] = []
     pending: list[tuple[str, bool]] = []
     neg = False
     i = 0
@@ -210,6 +232,10 @@ def _build_groups(
         kind = tokens[i][0]
         if kind == "N":
             neg = True
+            i += 1
+        elif kind == "G":
+            genres.append((tokens[i][1], neg))
+            neg = False
             i += 1
         elif kind == "C":
             cues = [tokens[i][1]]
@@ -234,7 +260,7 @@ def _build_groups(
             neg = False
             i += 1
     loose.extend(pending)
-    return groups, loose
+    return groups, loose, genres
 
 
 def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
@@ -254,10 +280,21 @@ def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
                     chosen = Hop(prop, inverse=True)
                     break
         if chosen is None:
-            hops.append(Hop(alternatives[0]))
+            # The cue's relation has no data for this entity ("produced in
+            # the United States": a country is no producer). Ask the graph
+            # what the entity is a value of instead (country of origin).
+            repaired = _infer_constraint_prop(graph, entity) if pos == 0 else None
+            hops.append(Hop(repaired, inverse=True) if repaired else Hop(alternatives[0]))
             break
         hops.append(chosen)
     return hops
+
+
+def _find_film(surface: str, index: EntityIndex, graph: Graph) -> URIRef | None:
+    """The film a mention names (exact or fuzzy), or None if it names no film."""
+    found = index.candidates(surface) or index.fuzzy_candidates(surface)
+    films = [c for c in found if is_film(graph, c, index.film_classes)]
+    return rank_candidates(graph, films, set(), index.film_classes)[0] if films else None
 
 
 def _link_generic(
@@ -280,19 +317,52 @@ def _link_generic(
 
 def _infer_constraint_prop(graph: Graph, entity: URIRef) -> URIRef | None:
     """For a cue-less mention ("comedy films"): which film property points at it?"""
-    best, best_count = None, 0
-    for prop in _LINK_PROPS:
-        count = sum(1 for _ in graph.subjects(prop, entity))
-        if count > best_count:
-            best, best_count = prop, count
-    return best
+    counts = {prop: sum(1 for _ in graph.subjects(prop, entity)) for prop in _LINK_PROPS}
+    directed, acted = counts[_P_DIRECTOR], counts[_P_CAST]
+    if directed or acted:
+        # A person: "Spielberg movies" means films he directed (he also
+        # produced more films than he directed), "Tom Hanks films" the ones
+        # he acted in.
+        if directed >= 3 and directed >= acted:
+            return _P_DIRECTOR
+        return _P_CAST if acted >= directed else _P_DIRECTOR
+    best = max(counts, key=counts.get)
+    return best if counts[best] else None
+
+
+_DATE_VERBS_AT_END = re.compile(
+    r"(?:\b(?:was|were|is|are|made|released|came|come|out|produced|filmed|shot|"
+    r"premiered|published)\s*)+$"
+)
+
+
+def _absorb_year_context(items: list[tuple]) -> None:
+    """Turn "released in 1999" / "were made in the 1930s" into a plain filter.
+
+    The year phrase itself becomes a release-date filter, so the words that
+    only introduce it must not become anything else: trailing date verbs
+    just before it are removed, and a release-date cue ("released",
+    "came out") directly before it is dropped instead of being paired with
+    some unrelated entity mention.
+    """
+    if not items or items[-1][0] != "S":
+        return
+    text = _DATE_VERBS_AT_END.sub("", items[-1][1].rstrip())
+    items[-1] = ("S", text)
+    only_fillers = all(t.lower() in FILLERS for t in _clean_tokens(text))
+    previous = items[-2] if len(items) >= 2 else None
+    date_like = previous is not None and previous[0] == "C" and (
+        previous[1] == (P_DATE,) or isinstance(previous[1], WeakCue)  # "made in 1999"
+    )
+    if only_fillers and date_like:
+        del items[-2:]
 
 
 def parse_question(
     question: str, graph: Graph, index: EntityIndex, lexicon: Lexicon
 ) -> Intent | None:
     """Parse `question` into an intent, or None if it can't be understood."""
-    masked, protected = _mask(question, index, graph)
+    masked, protected = _mask(question, index, graph, lexicon.genre_words)
     low = masked.lower()
     spans = lexicon.scan(low)
 
@@ -309,19 +379,27 @@ def parse_question(
             items.append(("C", span.payload))
         elif span.kind == "neg":
             items.append(("N",))
+        elif span.kind == "genre":
+            items.append(("G", span.payload))
         elif span.kind == "count":
             count = True
         elif span.kind == "sort":
-            sort = span.payload
+            sort = span.payload[:2]  # (property, ASC/DESC)
+            if span.payload[2]:  # "top 3 rated" carries its own limit
+                limit = span.payload[2]
         elif span.kind == "limit":
             limit = span.payload
         elif span.kind == "year":
+            _absorb_year_context(items)
             years.extend(span.payload)
     items.append(("S", low[pos:]))
+    if any(i[0] == "C" and not isinstance(i[1], WeakCue) for i in items):
+        # A weak cue ("made") is only filler next to a stronger relation word.
+        items = [i for i in items if not (i[0] == "C" and isinstance(i[1], WeakCue))]
 
     first_word = low.split()[0] if low.split() else ""
     yes_no = first_word in _YES_NO_STARTERS
-    groups, loose = _build_groups(items, index, protected, yes_no)
+    groups, loose, genres = _build_groups(items, index, protected, yes_no)
 
     resolved: list[tuple[URIRef, list[Hop], bool]] = []
     for group in groups:
@@ -335,8 +413,15 @@ def parse_question(
                 return _ask(graph, entity, other, group.cues[0])
         resolved.append((entity, _resolve_hops(graph, entity, group.cues), group.negated))
 
-    constraints: list[Constraint] = []
+    constraints: list[Constraint] = [
+        Constraint(P_GENRE, genre, negated) for genre, negated in genres
+    ]
+    exclude: list[URIRef] = []
     for surface, negated in loose:
+        film = _find_film(surface, index, graph) if negated else None
+        if film is not None:
+            exclude.append(film)  # "except Rushmore", "other than Lolita"
+            continue
         found = _link_generic(surface, index, graph)
         if found is None:
             return None
@@ -346,6 +431,7 @@ def parse_question(
     single_lookup = (
         len(resolved) == 1
         and not constraints
+        and not exclude
         and not resolved[0][2]
         and not any(h.inverse for h in resolved[0][1])
         and not sort
@@ -370,7 +456,7 @@ def parse_question(
     )
     if sort and limit is None:
         limit = 1
-    return Search(constraints, film_only, count, sort, limit, years)
+    return Search(constraints, film_only, count, sort, limit, years, exclude)
 
 
 def _ask(graph: Graph, a: URIRef, b: URIRef, alternatives: tuple[URIRef, ...]) -> Ask:

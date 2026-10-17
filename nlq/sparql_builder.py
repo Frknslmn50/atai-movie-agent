@@ -16,12 +16,17 @@ def _u(uri: URIRef) -> str:
     return f"<{uri}>"
 
 
-def build_query(intent: Intent) -> str:
-    """SPARQL for any intent. Answers bind `?answer` (first column)."""
+def build_query(intent: Intent, film_classes: frozenset[URIRef] = frozenset({FILM})) -> str:
+    """SPARQL for any intent. Answers bind `?answer` (first column).
+
+    `film_classes` are the classes that count as "a film" in searches (film
+    and its subclasses: animated film, short film...; see
+    `nlq.entities.build_film_classes`).
+    """
     if isinstance(intent, Lookup):
         return _lookup(intent)
     if isinstance(intent, Search):
-        return _search(intent)
+        return _search(intent, film_classes)
     if isinstance(intent, Ask):
         return f"ASK {{ {_u(intent.subject)} {_u(intent.prop)} {_u(intent.object)} }}"
     raise TypeError(f"Unknown intent: {intent!r}")
@@ -45,13 +50,27 @@ def _lookup(intent: Lookup) -> str:
     )
 
 
-def _search(intent: Search) -> str:
+def _film_patterns(film_classes: frozenset[URIRef]) -> list[str]:
+    """Restrict `?s` to films of the given classes."""
+    if len(film_classes) == 1:
+        return [f"?s {_u(INSTANCE_OF)} {_u(next(iter(film_classes)))} ."]
+    members = ", ".join(_u(c) for c in sorted(film_classes))
+    return [f"?s {_u(INSTANCE_OF)} ?filmClass .", f"FILTER(?filmClass IN ({members}))"]
+
+
+def _search(intent: Search, film_classes: frozenset[URIRef]) -> str:
     lines = []
-    if intent.film_only:
-        lines.append(f"?s {_u(INSTANCE_OF)} {_u(FILM)} .")
     for c in intent.constraints:
         triple = f"?s {_u(c.prop)} {_u(c.entity)}"
         lines.append(f"FILTER NOT EXISTS {{ {triple} }}" if c.negated else f"{triple} .")
+    if intent.film_only:
+        # With a relation ("directed by X", "genre comedy") the answer already
+        # is a work of that kind, so every kind of film counts (animated,
+        # short, TV...). Without one ("earliest film", "films released in
+        # 1999") "film" is exactly `film`, as in the course's own queries.
+        classes = film_classes if intent.constraints else frozenset({FILM})
+        lines += _film_patterns(classes)
+    lines += [f"FILTER(?s != {_u(entity)})" for entity in intent.exclude]
     if intent.years:
         lines.append(f"?s {_u(P_DATE)} ?year_date .")
         lines += [f"FILTER(YEAR(?year_date) {op} {year})" for op, year in intent.years]
@@ -63,7 +82,9 @@ def _search(intent: Search) -> str:
         # ISO dates mix xsd:date/xsd:dateTime, so order those as strings.
         key = "STR(?sortval)" if prop == P_DATE else "?sortval"
         order = f"ORDER BY {direction}({key})"
-    limit = f"LIMIT {intent.limit}" if intent.limit else ""
+    # Sorted results are cut off in the reply step instead (nlq.py), so that
+    # rows tied with the last kept one are not silently dropped.
+    limit = f"LIMIT {intent.limit}" if intent.limit and not intent.sort else ""
     body = "\n  ".join(lines)
 
     if intent.count:
