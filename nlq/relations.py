@@ -114,7 +114,10 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
     ]),
     ((_p("P344"),), ["directors? of photography", "cinematograph(?:er|ers|y)"]),
     ((_p("P1040"),), ["film editors?", "edited by", "editors?", "edited"]),
-    ((_p("P272"),), ["production compan(?:y|ies)", "studios?"]),
+    ((_p("P272"),), [
+        "production compan(?:y|ies)", "studios?", "compan(?:y|ies)(?: that)? (?:produced|made)",
+    ]),
+    ((_p("P1657"),), ["mpaa (?:film )?ratings?", "mpa (?:film )?ratings?"]),
     ((_p("P750"),), ["distributed by", "distributors?", "distributed"]),
     (
         (_p("P840"),),
@@ -128,21 +131,30 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
     ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won", "wins?", "winning"]),
     ((_p("P1411"),), ["nominated for", "nominations?"]),
     ((P_BOX_OFFICE,), ["box office", "gross(?:ed|es)?", "earn(?:ed|s)?"]),
-    ((_p("P19"),), ["place of birth", "born in", "birthplace", "born"]),
+    ((_p("P19"),), ["place of birth", "born in", "birthplace"]),
+    ((_p("P19"), _p("P569")), ["born"]),
     ((_p("P569"),), ["date of birth", "birthday"]),
     ((_p("P20"),), ["place of death", "died in"]),
+    ((_p("P20"), _p("P570")), ["died", r"die(?=\W*$)", "passed away"]),
+    ((_p("P570"),), ["date of death", "death date"]),
+    ((_p("P22"),), ["father"]),
+    ((_p("P25"),), ["mother"]),
+    ((_p("P40"),), ["children"]),
     ((_p("P26"),), ["spouses?", "married to", "wife", "husband"]),
     ((_p("P106"),), ["occupations?", "professions?", "for a (?:living|job)"]),
     ((_p("P21"),), ["gender", "sex"]),
     ((_p("P69"),), ["educated at", "studied at", "alma mater", "universit(?:y|ies)"]),
-    ((DDIS_RATING,), ["ratings?", "rated"]),
+    ((DDIS_RATING,), ["ratings?", "rated", "(?:user|average|imdb|audience) (?:ratings?|scores?)"]),
 ]
 
 # (regex, property, direction)
 _SORT_CUES: list[tuple[str, URIRef, str]] = [
-    (r"(?:highest|best|top)[ -]?rated|highest rating|top rating|best rating",
+    (r"(?:highest|best|top)[ -]?rated|(?:highest|top|best) (?:user |average )?rating"
+     r"|rated (?:the )?(?:highest|best)",
      DDIS_RATING, "DESC"),
-    (r"(?:lowest|worst)[ -]?rated|lowest rating|worst rating", DDIS_RATING, "ASC"),
+    (r"(?:lowest|worst)[ -]?rated|(?:lowest|worst) (?:user |average )?rating"
+     r"|rated (?:the )?(?:lowest|worst)",
+     DDIS_RATING, "ASC"),
     (r"best (?:film|movie)s?", DDIS_RATING, "DESC"),
     (r"worst (?:film|movie)s?", DDIS_RATING, "ASC"),
     (r"highest[ -]grossing|most successful|biggest box office", P_BOX_OFFICE, "DESC"),
@@ -166,6 +178,8 @@ _SUPERLATIVE = (
 _SORT_CUES += [
     (r"(?:released|came out|premiered) (?:first|earliest)", P_DATE, "ASC"),
     (r"(?:released|came out|premiered) (?:last|latest)", P_DATE, "DESC"),
+    (r"first(?=\W*$)", P_DATE, "ASC"),
+    (r"last(?=\W*$)", P_DATE, "DESC"),
     (rf"top\s+(?P<n>{_NUM})\s+rated", DDIS_RATING, "DESC"),
 ]
 _LIMIT_RE = re.compile(
@@ -174,6 +188,7 @@ _LIMIT_RE = re.compile(
 _NEG_RE = re.compile(
     r"(?<=\w)n['’]t\b|\bnot\b|\bwithout\b|\bexcept\b|\bexcluding\b"
     r"|\bother than\b|\bnever\b|\bapart from\b|\bbesides\b|\bbut not\b"
+    r"|\b(?:did|do|does|is|are|was|were|has|have|had|could|would|ca|wo)nt\b"
     r"|\bnon[\s-]+(?=\w)"
     # "no war films": only when films/movies follow, so a lowercase title like
     # "no country for old men" is not read as a negation.
@@ -185,7 +200,7 @@ _YEAR_RANGE_RE = re.compile(
 )
 _YEAR_ONWARD_RE = re.compile(r"\b(?:from|since|after)\s+(\d{4})\s+on(?:wards?)?\b")
 _YEAR_RE = re.compile(
-    r"\b(after|since|before|prior to|until|through|up to|by|in|from|during)"
+    r"\b(after|since|before|prior to|until|through|up to|by|in|from|during|of)"
     r"\s+(?:the\s+year\s+)?(\d{4})\b"
 )
 # "the 1950s", "in 1950's", "the 90s": two-digit decades only for 30s-90s.
@@ -195,7 +210,7 @@ _DECADE_RE = re.compile(
 _YEAR_OPS = {
     "after": ">", "since": ">=", "before": "<", "prior to": "<",
     "until": "<=", "through": "<=", "up to": "<=", "by": "<=",
-    "in": "=", "from": "=", "during": "=",
+    "in": "=", "from": "=", "during": "=", "of": "=",
 }
 
 # Property labels too generic to be useful as free-standing cues.

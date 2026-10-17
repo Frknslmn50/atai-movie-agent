@@ -74,6 +74,9 @@ def _search(intent: Search, film_classes: frozenset[URIRef]) -> str:
     if intent.years:
         lines.append(f"?s {_u(P_DATE)} ?year_date .")
         lines += [f"FILTER(YEAR(?year_date) {op} {year})" for op, year in intent.years]
+    for k, group in enumerate(intent.not_years):
+        cond = " && ".join(f"YEAR(?not_date{k}) {op} {year}" for op, year in group)
+        lines.append(f"FILTER NOT EXISTS {{ ?s {_u(P_DATE)} ?not_date{k} . FILTER({cond}) }}")
 
     order = ""
     if intent.sort:

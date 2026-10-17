@@ -10,10 +10,23 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS, XSD
 
 from nlq.entities import build_entity_index, normalize
-from nlq.nlq import MAX_ANSWERS, NlqEngine, answer, build_engine, strip_instruction_prefix
+from nlq.nlq import (
+    FACTUAL_ANSWER_PREFIX,
+    MAX_ANSWERS,
+    NlqEngine,
+    build_engine,
+    strip_instruction_prefix,
+)
+from nlq.nlq import answer as full_answer
 
 WD = "http://www.wikidata.org/entity/"
 WDT = "http://www.wikidata.org/prop/direct/"
+
+
+def answer(engine: NlqEngine, question: str) -> str:
+    """The reply without the "The factual answer is: " template prefix, which
+    test_answers_use_the_course_template checks once."""
+    return full_answer(engine, question).removeprefix(FACTUAL_ANSWER_PREFIX)
 
 
 def _e(qid: str) -> URIRef:
@@ -129,6 +142,16 @@ def test_entity_index_exact_and_without_leading_the():
 
 def test_forward_lookup(engine):
     assert answer(engine, "Who directed Inception?") == "Christopher Nolan"
+
+
+def test_answers_use_the_course_template(engine):
+    assert full_answer(engine, "Who directed Inception?") == (
+        "The factual answer is: Christopher Nolan"
+    )
+    assert full_answer(engine, "How many movies did Christopher Nolan direct?") == (
+        "The factual answer is: 3"
+    )
+    assert full_answer(engine, "Did Christopher Nolan direct Inception?") == "Yes."
 
 
 def test_forward_lookup_with_noun_phrasing(engine):
@@ -519,6 +542,87 @@ def test_trailing_receive_does_not_break_the_title(engine):
 def test_gibberish_gets_friendly_reply_not_exception(engine):
     reply = answer(engine, "asdf qwer zxcv")
     assert "couldn't" in reply or "Sorry" in reply
+
+
+@pytest.fixture(scope="module")
+def fix_engine() -> NlqEngine:
+    """Nolan films with a writer, a cast member and dates; names and titles
+    for the typo cases; a film whose director is an "unknown value"."""
+    g = Graph()
+    film = _e("Q11424")
+    for qid, title, date in [("Q1", "Inception", "2010-07-16"), ("Q2", "Dunkirk", "2017-07-21"),
+                             ("Q3", "Following", "1998-09-12")]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), film)
+        _add(g, _e(qid), _p("P57"), _e("Q10"))
+        _add(g, _e(qid), _p("P577"), Literal(date, datatype=XSD.date))
+    _add(g, _e("Q1"), _p("P58"), _e("Q10"))
+    _add(g, _e("Q1"), _p("P161"), _e("Q14"))
+    for qid in ("Q1", "Q2"):
+        _add(g, _e(qid), _p("P161"), _e("Q15"))
+    for qid, rating in [("Q1", "8.8"), ("Q2", "7.8"), ("Q3", "7.5")]:
+        _add(g, _e(qid), URIRef("http://ddis.ch/atai/rating"), Literal(rating, datatype=XSD.decimal))
+    _add(g, _e("Q1"), _p("P1657"), _e("Q50"))
+    _add(g, _e("Q1"), _p("P272"), _e("Q51"))
+    _add(g, _e("Q1"), _p("P136"), _e("Q20"))
+    _add(g, _e("Q10"), _p("P19"), _e("Q31"))
+    _add(g, _e("Q10"), _p("P569"), Literal("1970-07-30", datatype=XSD.date))
+    _add(g, _e("Q10"), _p("P22"), _e("Q32"))
+    _add(g, _e("Q10"), _p("P20"), _e("Q31"))
+    for qid, label in [("Q10", "Christopher Nolan"), ("Q14", "Actor One"), ("Q15", "Actor Two"),
+                       ("Q50", "PG-13"), ("Q51", "Syncopy"), ("Q20", "science fiction film"),
+                       ("Q31", "London"), ("Q32", "Brendan Nolan")]:
+        _label(g, _e(qid), label)
+    _label(g, _e("Q19"), "Christopher Olsen")
+    _add(g, _e("Q4"), _p("P161"), _e("Q19"))
+    _label(g, _e("Q99"), "The Director")
+    for qid, title, director in [("Q4", "Lucas List", "Q12"), ("Q5", "Lost Film", None)]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), film)
+        unknown = URIRef("http://www.wikidata.org/.well-known/genid/abc123")
+        _add(g, _e(qid), _p("P57"), _e(director) if director else unknown)
+    _label(g, _e("Q12"), "George Lucas")
+    return build_engine(g)
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("Which films did Christopher Nolan direct but not write?", {"Dunkirk", "Following"}),
+        ("Which films directed by Christopher Nolan do not have Actor One in the cast?",
+         {"Dunkirk", "Following"}),
+        ("Which films directed by Christopher Nolan didnt star Actor One?", {"Dunkirk", "Following"}),
+        ("Which films directed by Christopher Nolan were not released in the 2010s?", {"Following"}),
+        ("How many films did Christopher Nolen direct?", {"3"}),
+        ("Who directed Dunkrik?", {"Christopher Nolan"}),
+        ("Who directed Lucass List?", {"George Lucas"}),
+        ("WHO IS THE DIRECTOR OF INCEPTION?", {"Christopher Nolan"}),
+        ("What is the MPAA film rating of Inception?", {"PG-13"}),
+        ("Which company produced Inception?", {"Syncopy"}),
+        ("Which movie has the highest user rating?", {"Inception"}),
+        ("What is the highest rated movie of 2017?", {"Dunkirk"}),
+        ("Which Christopher Nolan film is rated highest?", {"Inception"}),
+        ("Which film did Christopher Nolan direct last?", {"Dunkirk"}),
+        ("How many films did Christopher Nolan direct in total?", {"3"}),
+        ("Which films star both Actor One and Actor Two?", {"Inception"}),
+        ("Which films did Christopher Nolan direct starring Actor Two?", {"Inception", "Dunkirk"}),
+        ("Was Actor One in Inception?", {"Yes."}),
+        ("Was Actor One in Dunkirk?", {"No."}),
+        ("Is Inception a science fiction film?", {"Yes."}),
+        ("Is Dunkirk a science fiction film?", {"No."}),
+        ("Where was Christopher Nolan born?", {"London"}),
+        ("When was Christopher Nolan born?", {"1970-07-30"}),
+        ("Where did Christopher Nolan die?", {"London"}),
+        ("When did Christopher Nolan die?", {"I couldn't find an answer to that."}),
+        ("Who is the father of Christopher Nolan?", {"Brendan Nolan"}),
+    ],
+)
+def test_general_question_fixes(fix_engine, question, expected):
+    assert _items(answer(fix_engine, question)) == expected
+
+
+def test_unknown_value_is_not_shown_as_a_url(fix_engine):
+    assert answer(fix_engine, "Who directed Lost Film?") == "I couldn't find an answer to that."
 
 
 # (question, substrings that must all appear in the reply)

@@ -5,11 +5,14 @@ Speakeasy and holds the resulting client for `bot.message_loop` to use.
 Contains no answering logic.
 """
 
+import atexit
 import logging
 
 from speakeasypy import Speakeasy
 
 from config.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class SpeakeasyConnection:
@@ -30,12 +33,13 @@ class SpeakeasyConnection:
         try:
             # Newer speakeasypy builds crash in `get_logger()` (missing `name`)
             # unless a logger is supplied, so always provide one.
-            self.client = Speakeasy(**kwargs, logger=logging.getLogger("speakeasy"))
+            client = Speakeasy(**kwargs, logger=logging.getLogger("speakeasy"))
         except TypeError:
             # Older (pinned) builds may not accept a `logger` argument.
-            self.client = Speakeasy(**kwargs)
-        self.client.login()
-        return self.client
+            client = Speakeasy(**kwargs)
+        client.login()
+        self.client = client
+        return client
 
     def disconnect(self) -> None:
         """Log out the Speakeasy client, if connected.
@@ -45,3 +49,25 @@ class SpeakeasyConnection:
         """
         if self.client is not None:
             self.client.logout()
+
+    def reset(self) -> None:
+        """Drop the current client so the next `connect()` starts a fresh
+        session -- used when reconnecting.
+
+        No logout request: the old session is usually dead already, and that
+        request has no timeout. Instead the client's exit-time logout is
+        unregistered and its event stream closed, so that reconnects don't
+        pile up clients and open connections.
+        """
+        client, self.client = self.client, None
+        if client is None:
+            return
+        atexit.unregister(client.logout)
+        stream = getattr(client, "sse_client", None)
+        response = getattr(stream, "resp", None)
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                logger.debug("Closing the old event stream failed", exc_info=True)
+        client.session_token = None

@@ -147,8 +147,12 @@ activemq-data/
 # SageMath parsed files
 *.sage.py
 
-# Dataset
+# Dataset and the pickled graph cache (kg/graph.py)
 /dataset/
+/.cache/
+graph.pkl
+graph.pkl.tmp
+graph.pkl.meta.json
 
 # Environments
 .env

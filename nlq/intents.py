@@ -41,7 +41,8 @@ class Search:
 
     "Which movies did Greta Gerwig direct?" -> one constraint.
     "How many ..." -> `count`. "Earliest film ..." -> `sort`/`limit`.
-    `years` holds (operator, year) filters on the release date.
+    `years` holds (operator, year) filters on the release date; each group in
+    `not_years` must not hold ("not released in the 2000s").
     """
 
     constraints: list[Constraint] = field(default_factory=list)
@@ -51,6 +52,7 @@ class Search:
     limit: int | None = None
     years: list[tuple[str, int]] = field(default_factory=list)
     exclude: list[URIRef] = field(default_factory=list)  # "except Rushmore"
+    not_years: list[list[tuple[str, int]]] = field(default_factory=list)
 
 
 @dataclass

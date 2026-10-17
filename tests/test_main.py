@@ -1,0 +1,80 @@
+"""Tests for main.py's wiring: dataset lookup, message routing, and answering
+while the knowledge graph is still loading. No Speakeasy connection needed."""
+
+import os
+import threading
+
+from rdflib import Graph, Literal, URIRef
+from rdflib.namespace import RDFS
+
+from config.settings import find_data_dir
+from main import LOADING_REPLY, UNAVAILABLE_REPLY, DeferredHandler, build_handler
+from nlq.nlq import FACTUAL_ANSWER_PREFIX, build_engine
+
+WD = "http://www.wikidata.org/entity/"
+WDT = "http://www.wikidata.org/prop/direct/"
+
+
+def test_find_data_dir_picks_the_first_folder_with_the_graph(tmp_path):
+    (tmp_path / "second").mkdir()
+    (tmp_path / "second" / "graph.nt").write_text("")
+    (tmp_path / "third").mkdir()
+    (tmp_path / "third" / "graph.nt").write_text("")
+    found = find_data_dir(["first", "second", "third"], str(tmp_path))
+    assert found == os.path.normpath(str(tmp_path / "second"))
+
+
+def test_find_data_dir_falls_back_to_the_first_candidate(tmp_path):
+    found = find_data_dir(["nowhere", "elsewhere"], str(tmp_path))
+    assert found == os.path.normpath(str(tmp_path / "nowhere"))
+
+
+def test_find_data_dir_keeps_absolute_candidates(tmp_path):
+    absolute = str(tmp_path / "abs")
+    os.makedirs(absolute)
+    open(os.path.join(absolute, "graph.nt"), "w").close()
+    assert find_data_dir([absolute], "/some/other/base") == os.path.normpath(absolute)
+
+
+def _tiny_graph() -> Graph:
+    g = Graph()
+    film, nolan = URIRef(WD + "Q1"), URIRef(WD + "Q2")
+    g.add((film, RDFS.label, Literal("Inception")))
+    g.add((film, URIRef(WDT + "P31"), URIRef(WD + "Q11424")))
+    g.add((film, URIRef(WDT + "P57"), nolan))
+    g.add((nolan, RDFS.label, Literal("Christopher Nolan")))
+    return g
+
+
+def test_build_handler_routes_sparql_and_natural_language():
+    graph = _tiny_graph()
+    handler = build_handler(graph, build_engine(graph))
+    sparql = (
+        "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> "
+        "SELECT ?l WHERE { ?m rdfs:label ?l . FILTER(?l = \"Inception\") }"
+    )
+    assert handler(sparql, "room") == "Inception"
+    assert handler("Who directed Inception?", "room") == FACTUAL_ANSWER_PREFIX + "Christopher Nolan"
+
+
+def test_deferred_handler_answers_loading_until_ready():
+    deferred = DeferredHandler(wait_seconds=0.01)
+    assert deferred("Who directed Inception?", "room") == LOADING_REPLY
+    deferred.set_handler(lambda message, room_id: f"echo: {message}")
+    assert deferred("hi", "room") == "echo: hi"
+
+
+def test_deferred_handler_waits_for_a_handler_that_arrives_in_time():
+    deferred = DeferredHandler(wait_seconds=5)
+    timer = threading.Timer(0.05, deferred.set_handler, args=(lambda m, r: "ready",))
+    timer.start()
+    try:
+        assert deferred("hi", "room") == "ready"
+    finally:
+        timer.cancel()
+
+
+def test_deferred_handler_says_so_when_loading_failed():
+    deferred = DeferredHandler(wait_seconds=0.01)
+    deferred.set_handler(None)
+    assert deferred("hi", "room") == UNAVAILABLE_REPLY

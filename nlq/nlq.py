@@ -26,6 +26,7 @@ NOT_UNDERSTOOD_REPLY = (
     "question, e.g. \"Who directed Inception?\""
 )
 NO_ANSWER_REPLY = "I couldn't find an answer to that."
+FACTUAL_ANSWER_PREFIX = "The factual answer is: "
 
 # The official evaluation sends every question as e.g. "Please answer this
 # question with a factual approach: Who directed X?". Only that instruction
@@ -110,17 +111,21 @@ def _limit_with_ties(rows: list, limit: int) -> list[str]:
 
 
 def _to_reply(intent, result: QueryResult) -> str:
+    """"Yes."/"No." for yes/no questions, else the answers in the course's
+    template (or NO_ANSWER_REPLY when there are none)."""
     if result.query_type == "ASK":
         return format_answer(result)
     if isinstance(intent, Search) and intent.sort and intent.limit:
         rows = [(text,) for text in _limit_with_ties(result.rows, intent.limit)]
-        return format_answer(QueryResult("SELECT", rows)) if rows else NO_ANSWER_REPLY
-    rows = [(_clean(r[0]),) for r in result if r[0] is not None]
+        if not rows:
+            return NO_ANSWER_REPLY
+        return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows))
+    rows = [(_clean(r[0]),) for r in result if r[0] is not None and "/.well-known/genid/" not in r[0]]
     if isinstance(intent, Lookup) and intent.count:
-        return str(len(rows))
+        return FACTUAL_ANSWER_PREFIX + str(len(rows))
     if not rows:
         return NO_ANSWER_REPLY
-    return format_answer(QueryResult("SELECT", rows[:MAX_ANSWERS]))
+    return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows[:MAX_ANSWERS]))
 
 
 def answer(engine: NlqEngine, question: str) -> str:
