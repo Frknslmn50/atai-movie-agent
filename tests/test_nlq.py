@@ -261,6 +261,47 @@ def test_person_without_a_relation_word_means_director_or_cast(engine):
     assert answer(engine, "Greta Gerwig films") == "Barbie"
 
 
+@pytest.fixture(scope="module")
+def tie_engine() -> NlqEngine:
+    """Three films; A and B share both release date and rating."""
+    g = Graph()
+    film = _e("Q11424")
+    _label(g, film, "film")
+    for qid, title, date, rating in [
+        ("Q81", "Film A", "2000-01-01", 5.0),
+        ("Q82", "Film B", "2000-01-01", 5.0),
+        ("Q83", "Film C", "2001-05-05", 3.0),
+    ]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), film)
+        _add(g, _e(qid), _p("P577"), Literal(date, datatype=XSD.date))
+        _add(g, _e(qid), URIRef("http://ddis.ch/atai/rating"), Literal(rating))
+    return build_engine(g)
+
+
+def test_ties_at_the_cut_off_are_all_returned(tie_engine):
+    assert _items(answer(tie_engine, "What is the earliest film?")) == {"Film A", "Film B"}
+    assert _items(answer(tie_engine, "What is the highest rated film?")) == {"Film A", "Film B"}
+    # No tie for the lowest: still a single answer.
+    assert answer(tie_engine, "What is the lowest rated film?") == "Film C"
+
+
+def test_top_n_includes_everything_tied_with_the_last(tie_engine):
+    # Top 1 would drop one of two tied films; both stay.
+    assert _items(answer(tie_engine, "Top 1 rated films")) == {"Film A", "Film B"}
+    # Top 2 reaches the tied pair exactly, and Film C is not pulled in.
+    assert _items(answer(tie_engine, "What are the top 2 rated films?")) == {"Film A", "Film B"}
+    assert _items(answer(tie_engine, "Which are the 3 highest rated films?")) == {
+        "Film A", "Film B", "Film C",
+    }
+
+
+def test_released_first_and_last_are_sorts(tie_engine):
+    assert _items(answer(tie_engine, "Which film was released first?")) == {"Film A", "Film B"}
+    assert answer(tie_engine, "Which film was released last?") == "Film C"
+    assert answer(tie_engine, "Which film came out last?") == "Film C"
+
+
 def test_unlabeled_entity_is_shown_as_its_id_not_a_url():
     g = Graph()
     _label(g, _e("Q11424"), "film")

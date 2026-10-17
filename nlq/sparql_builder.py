@@ -63,7 +63,9 @@ def _search(intent: Search) -> str:
         # ISO dates mix xsd:date/xsd:dateTime, so order those as strings.
         key = "STR(?sortval)" if prop == P_DATE else "?sortval"
         order = f"ORDER BY {direction}({key})"
-    limit = f"LIMIT {intent.limit}" if intent.limit else ""
+    # Sorted results are cut off in the reply step instead (nlq.py), so that
+    # rows tied with the last kept one are not silently dropped.
+    limit = f"LIMIT {intent.limit}" if intent.limit and not intent.sort else ""
     body = "\n  ".join(lines)
 
     if intent.count:

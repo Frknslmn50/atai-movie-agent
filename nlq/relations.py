@@ -129,6 +129,13 @@ _NUM = r"\d{1,2}|" + "|".join(_NUMBER_WORDS)
 _SUPERLATIVE = (
     r"highest|best|top|lowest|worst|earliest|oldest|latest|newest|most recent"
 )
+# More ways to ask for a sort. "top N rated" carries its own N (group "n"),
+# otherwise the "top N" would be read as a limit with nothing to sort by.
+_SORT_CUES += [
+    (r"(?:released|came out|premiered) (?:first|earliest)", P_DATE, "ASC"),
+    (r"(?:released|came out|premiered) (?:last|latest)", P_DATE, "DESC"),
+    (rf"top\s+(?P<n>{_NUM})\s+rated", DDIS_RATING, "DESC"),
+]
 _LIMIT_RE = re.compile(
     rf"top\s+(?:{_NUM})\b|\b(?:{_NUM})\b(?=\s+(?:{_SUPERLATIVE}))"
 )
@@ -221,7 +228,9 @@ class Lexicon:
         found: list[Span] = []
         for rx, prop, direction in self._sort_patterns:
             for m in rx.finditer(text):
-                found.append(Span(m.start(), m.end(), "sort", (prop, direction), 0))
+                top_n = m.groupdict().get("n")
+                limit = _parse_limit(top_n) if top_n else None
+                found.append(Span(m.start(), m.end(), "sort", (prop, direction, limit), 0))
         for m in _LIMIT_RE.finditer(text):
             found.append(Span(m.start(), m.end(), "limit", _parse_limit(m.group()), 0))
         for m in _COUNT_RE.finditer(text):

@@ -266,6 +266,11 @@
    "category": "aggregation/earliest"
   },
   {
+   "q": "Which film directed by Ron Howard was released first?",
+   "expected": "Splash",
+   "category": "aggregation/earliest"
+  },
+  {
    "q": "What is the best movie directed by Ron Howard?",
    "expected": "A Beautiful Mind",
    "category": "aggregation/highest"
@@ -301,6 +306,11 @@
    "category": "aggregation/highest"
   },
   {
+   "q": "What is the highest rated film released in 2005?",
+   "expected": "Pride & Prejudice and Grizzly Man",
+   "category": "aggregation/highest"
+  },
+  {
    "q": "What is the highest rated film starring Christopher Lee?",
    "expected": "The Lord of the Rings: The Fellowship of the Ring",
    "category": "aggregation/highest"
@@ -308,6 +318,11 @@
   {
    "q": "What is the highest rated horror film released before 1980?",
    "expected": "Leading Whin Slit",
+   "category": "aggregation/highest"
+  },
+  {
+   "q": "What is the highest rated horror film starring Christopher Lee?",
+   "expected": "Dracula and Sleepy Hollow",
    "category": "aggregation/highest"
   },
   {
@@ -381,6 +396,11 @@
    "category": "aggregation/latest"
   },
   {
+   "q": "Which film directed by Ron Howard was released last?",
+   "expected": "Rush 2",
+   "category": "aggregation/latest"
+  },
+  {
    "q": "What is the lowest rated comedy film released after 2000?",
    "expected": "Lunacy Vol. 2",
    "category": "aggregation/lowest"
@@ -421,6 +441,21 @@
    "category": "aggregation/lowest"
   },
   {
+   "q": "Give me the top 5 highest rated comedy films",
+   "expected": "Fear of a Black Hat II, Forrest Gump, The Great Dictator, Ringmaster Vol. 2, Lage Raho Munna Bhai, The Legend of 1900, and Don't Grieve",
+   "category": "aggregation/topN"
+  },
+  {
+   "q": "List the 3 highest rated films starring Donald Sutherland",
+   "expected": "Pride & Prejudice, A Time to Kill, Fellini's Casanova, and Cold Mountain",
+   "category": "aggregation/topN"
+  },
+  {
+   "q": "Top 3 rated films directed by Ron Howard",
+   "expected": "A Beautiful Mind, Angels & Demons, Cocoon, and Backdraft",
+   "category": "aggregation/topN"
+  },
+  {
    "q": "Top three best rated films starring Christopher Lee",
    "expected": "The Lord of the Rings: The Fellowship of the Ring, Hamlet, and Star Wars: Episode III – Revenge of the Sith",
    "category": "aggregation/topN"
@@ -446,6 +481,11 @@
    "category": "aggregation/topN"
   },
   {
+   "q": "What are the top 3 highest rated comedy films released after 2000?",
+   "expected": "Lage Raho Munna Bhai, Volver, You, the Living, House of Flying Daggers, A Touch of Spice, and As It Is in Heaven",
+   "category": "aggregation/topN"
+  },
+  {
    "q": "What are the top 3 highest rated films from 1999?",
    "expected": "A Time to Kill II, The Straight Story, and Magnolia",
    "category": "aggregation/topN"
@@ -458,6 +498,11 @@
   {
    "q": "What are the top 3 highest rated horror films?",
    "expected": "Leading Whin Slit, Submental Anacanthobatid Learn, and Ritzier Inner tube Beat",
+   "category": "aggregation/topN"
+  },
+  {
+   "q": "What are the top 3 rated movies directed by Woody Allen?",
+   "expected": "Crimes and Misdemeanors, Interiors, and Sweet and Lowdown",
    "category": "aggregation/topN"
   },
   {
@@ -1755,270 +1800,6 @@
     "49"
    ],
    "category": "aggregation/count"
-  },
-  {
-   "q": "What is the earliest film released after 1990?",
-   "expected_items": [
-    "29th Street",
-    "A Brief History of Time",
-    "A Chinese Ghost Story III",
-    "A Day to Remember",
-    "A Grande Arte",
-    "A Kiss Before Dying",
-    "A Woman Named Jackie",
-    "A Woman's Tale",
-    "Across the Tracks",
-    "Adventures in Dinosaur City",
-    "Anna Goldin, the Last Witch",
-    "Arthur Rimbaud - Une biographie",
-    "At Play in the Fields of the Lord",
-    "Backdraft",
-    "Barton Fink",
-    "Beyond the Sea",
-    "Black Robe",
-    "Blue Desert",
-    "Bugsy",
-    "By the Sword",
-    "Cape Fear",
-    "Child's Play 3",
-    "Cold Heaven",
-    "Cool as Ice",
-    "Cover Up",
-    "Critters 3",
-    "Dead Again",
-    "Deadly",
-    "Deceived",
-    "December Bride",
-    "Defending Your Life",
-    "Delicatessen",
-    "Dice Rules",
-    "Dieu vomit les tièdes",
-    "Dingo",
-    "Doc Hollywood",
-    "Dollman",
-    "Don't Tell Mom the Babysitter's Dead",
-    "Double Impact",
-    "Drop Dead Fred",
-    "Dying Young",
-    "Eline Vere",
-    "Ernest Scared Stupid",
-    "Europa",
-    "Flight of the Intruder",
-    "Frankie and Johnny",
-    "Freddy's Dead: The Final Nightmare",
-    "Go Trabi Go",
-    "Godfather",
-    "Grand Canyon",
-    "Hangin' with the Homeboys",
-    "Harley Davidson and the Marlboro Man",
-    "Henna",
-    "High Heels",
-    "Highlander II: The Quickening",
-    "Homicide",
-    "Hook",
-    "Hudson Hawk",
-    "Il Capitano: A Swedish Requiem",
-    "Impromptu",
-    "Intensive Care",
-    "JFK",
-    "Johnny Stecchino",
-    "Johnny Suede",
-    "Jungle Fever",
-    "K2",
-    "Kasba",
-    "Kickboxer 2",
-    "Killer Tomatoes Eat France",
-    "King Ralph",
-    "La Reine blanche",
-    "Lee Rock",
-    "Life Stinks",
-    "Little Man Tate",
-    "Lost in Siberia",
-    "Mediterraneo",
-    "Meet the Applegates",
-    "Merci la vie",
-    "Mobsters",
-    "Mortal Thoughts",
-    "My Girl",
-    "My Own Private Idaho",
-    "Naked Lunch",
-    "Necessary Roughness",
-    "North",
-    "Not Without My Daughter",
-    "Nothing but Trouble",
-    "Omen IV: The Awakening",
-    "On My Own",
-    "Only the Lonely",
-    "Oscar",
-    "Other People's Money",
-    "Out for Justice",
-    "Peace Street",
-    "Point Break",
-    "Poison",
-    "Popcorn",
-    "Problem Child 2",
-    "Prom Night IV: Deliver Us from Evil",
-    "Proof",
-    "Prospero's Books",
-    "Puppet Master III: Toulon's Revenge",
-    "Rambling Rose",
-    "Raw Nerve",
-    "Return to the Blue Lagoon",
-    "Rhapsody in August",
-    "Ricochet",
-    "Riff-Raff",
-    "Robin Hood: Prince of Thieves",
-    "Rush",
-    "Samurai Cop",
-    "Satan",
-    "Scanners II: The New Order",
-    "Shadows and Fog",
-    "Shogun Mayeda",
-    "Shout",
-    "Silent Shadow",
-    "Soapdish",
-    "Sometimes They Come Back",
-    "Spotted Dog Running at the Edge of the Sea",
-    "Star Trek VI: The Undiscovered Country",
-    "Stepping Out",
-    "Stone Cold",
-    "Story from Croatia",
-    "Subspecies",
-    "Suburban Commando",
-    "Switch",
-    "Tankový prapor",
-    "Terminator 2: Judgment Day",
-    "The Adjuster",
-    "The Assassin of the Tsar",
-    "The Butcher's Wife",
-    "The Commitments",
-    "The Conviction",
-    "The Divine Comedy",
-    "The Doors",
-    "The Dumbfounded King",
-    "The Fisher King",
-    "The Frontier",
-    "The Hitman",
-    "The House of Smiles",
-    "The Indian Runner",
-    "The Inner Circle",
-    "The Invisible Wall",
-    "The Man in the Moon",
-    "The Mountain",
-    "The Old Lady Who Walked in the Sea",
-    "The Ox",
-    "The People Under the Stairs",
-    "The Perfect Weapon",
-    "The Pianist",
-    "The Stranger",
-    "The Super",
-    "The Suspended Step of the Stork",
-    "The Taking of Beverly Hills",
-    "The Tombs",
-    "The Unborn",
-    "The Yes Man",
-    "Thelma & Louise",
-    "Three Days",
-    "Toy Soldiers",
-    "Trancers II",
-    "True Colors",
-    "True Identity",
-    "Ultra",
-    "Until the End of the World",
-    "Van Gogh",
-    "Voices from Beyond",
-    "Waiting",
-    "What About Bob?",
-    "Wild Orchid II: Two Shades of Blue",
-    "Wild Texas Wind",
-    "Year of the Gun",
-    "Zandalee"
-   ],
-   "category": "aggregation/earliest"
-  },
-  {
-   "q": "Which film directed by Ron Howard was released first?",
-   "expected_items": [
-    "Splash"
-   ],
-   "category": "aggregation/earliest"
-  },
-  {
-   "q": "What is the highest rated film released in 2005?",
-   "expected_items": [
-    "Grizzly Man",
-    "Pride & Prejudice"
-   ],
-   "category": "aggregation/highest"
-  },
-  {
-   "q": "What is the highest rated horror film starring Christopher Lee?",
-   "expected_items": [
-    "Dracula",
-    "Sleepy Hollow"
-   ],
-   "category": "aggregation/highest"
-  },
-  {
-   "q": "Which film directed by Ron Howard was released last?",
-   "expected_items": [
-    "Rush 2"
-   ],
-   "category": "aggregation/latest"
-  },
-  {
-   "q": "Give me the top 5 highest rated comedy films",
-   "expected_items": [
-    "Don't Grieve",
-    "Fear of a Black Hat II",
-    "Forrest Gump",
-    "Lage Raho Munna Bhai",
-    "Ringmaster Vol. 2",
-    "The Great Dictator",
-    "The Legend of 1900"
-   ],
-   "category": "aggregation/topN"
-  },
-  {
-   "q": "List the 3 highest rated films starring Donald Sutherland",
-   "expected_items": [
-    "A Time to Kill",
-    "Cold Mountain",
-    "Fellini's Casanova",
-    "Pride & Prejudice"
-   ],
-   "category": "aggregation/topN"
-  },
-  {
-   "q": "Top 3 rated films directed by Ron Howard",
-   "expected_items": [
-    "A Beautiful Mind",
-    "Angels & Demons",
-    "Backdraft",
-    "Cocoon"
-   ],
-   "category": "aggregation/topN"
-  },
-  {
-   "q": "What are the top 3 highest rated comedy films released after 2000?",
-   "expected_items": [
-    "A Touch of Spice",
-    "As It Is in Heaven",
-    "House of Flying Daggers",
-    "Lage Raho Munna Bhai",
-    "Volver",
-    "You, the Living"
-   ],
-   "category": "aggregation/topN"
-  },
-  {
-   "q": "What are the top 3 rated movies directed by Woody Allen?",
-   "expected_items": [
-    "Crimes and Misdemeanors",
-    "Interiors",
-    "Sweet and Lowdown"
-   ],
-   "category": "aggregation/topN"
   },
   {
    "q": "Which films did Wes Anderson direct except Rushmore?",

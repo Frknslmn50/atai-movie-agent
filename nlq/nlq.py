@@ -14,7 +14,7 @@ from kg.sparql import (
     run_query,
 )
 from nlq.entities import EntityIndex, build_entity_index
-from nlq.intents import Lookup
+from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
 from nlq.sparql_builder import build_query
@@ -38,6 +38,7 @@ _INSTRUCTION_PREFIX = re.compile(
 _TIME_SUFFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:Z|[+-]00:00)?$")
 QUERY_TIMEOUT_SECONDS = 20.0
 WD_ENTITY_PREFIX = "http://www.wikidata.org/entity/"
+MAX_TIED_ANSWERS = 25
 
 
 @dataclass
@@ -77,9 +78,37 @@ def _clean(value: object) -> str:
     return text
 
 
+def _limit_with_ties(rows: list, limit: int) -> list[str]:
+    """First `limit` distinct answers of a sorted result, plus any tied with the last.
+
+    `rows` are (answer, sort value) in sorted order. "Earliest film after
+    1990" has dozens of films sharing the year-only date 1991-01-01; all of
+    them are correct answers, so none is dropped (up to MAX_TIED_ANSWERS).
+    """
+    kept: list[str] = []
+    boundary = None
+    for row in rows:
+        if row[0] is None:
+            continue
+        text, sort_value = _clean(row[0]), _clean(row[1])
+        if text in kept:
+            continue
+        if len(kept) >= limit and sort_value != boundary:
+            break
+        kept.append(text)
+        if len(kept) == limit:
+            boundary = sort_value
+        if len(kept) >= MAX_TIED_ANSWERS:
+            break
+    return kept
+
+
 def _to_reply(intent, result: QueryResult) -> str:
     if result.query_type == "ASK":
         return format_answer(result)
+    if isinstance(intent, Search) and intent.sort and intent.limit:
+        rows = [(text,) for text in _limit_with_ties(result.rows, intent.limit)]
+        return format_answer(QueryResult("SELECT", rows)) if rows else NO_ANSWER_REPLY
     rows = [(_clean(r[0]),) for r in result if r[0] is not None]
     if isinstance(intent, Lookup) and intent.count:
         return str(len(rows))

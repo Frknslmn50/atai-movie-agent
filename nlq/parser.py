@@ -368,7 +368,9 @@ def parse_question(
         elif span.kind == "count":
             count = True
         elif span.kind == "sort":
-            sort = span.payload
+            sort = span.payload[:2]  # (property, ASC/DESC)
+            if span.payload[2]:  # "top 3 rated" carries its own limit
+                limit = span.payload[2]
         elif span.kind == "limit":
             limit = span.payload
         elif span.kind == "year":
