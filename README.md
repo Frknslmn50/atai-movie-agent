@@ -25,8 +25,8 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 
 ```
 atai-agent/
-├── bot/          # Speakeasy connection, room polling, message loop
-├── kg/           # Knowledge graph loading, SPARQL execution
+├── bot/          # Speakeasy connection, message loop, automatic reconnect
+├── kg/           # Knowledge graph loading (+ pickled cache), SPARQL execution
 ├── nlq/          # Natural-language question -> SPARQL (Stage 2)
 ├── config/       # Settings and paths
 ├── scripts/      # Dev tools: explore the graph, try questions, review the Q&A log
@@ -49,9 +49,11 @@ Further modules (`embeddings/`, `guardrails/`, `recsys/`, `rag/`, `router/`) wil
 git clone <repo-url>
 cd atai-agent
 python -m venv .venv
-source .venv/bin/activate      # Windows: .venv\Scripts\activate
+source .venv/bin/activate      # Windows (PowerShell): .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
+
+Check that `python -m pip list` inside the activated environment shows the pinned packages: an empty `.venv` silently falls back to whatever Python is on the `PATH`.
 
 ### 2. Configure credentials
 
@@ -70,21 +72,34 @@ DATA_DIR=/path/to/dataset
 
 `.env` is git-ignored. **Never commit credentials.**
 
-**Grader note:** the course's automated grader cannot pass environment variables, so `main.py` has `BOT_USERNAME` / `BOT_PASSWORD` / `DATA_DIR` constants that are used when the environment doesn't set them. Fill them in **only in the copy on Nuvolos** and keep them out of git (`git update-index --skip-worktree main.py`). The repository keeps empty placeholders.
+**Grader note:** the course's automated grader cannot pass environment variables, so `main.py` has `BOT_USERNAME` / `BOT_PASSWORD` constants that are used when the environment doesn't set them. Fill them in **only in the copy on Nuvolos** and keep them out of git (`git update-index --skip-worktree main.py`). The repository keeps empty placeholders.
+
+With skip-worktree set, `git pull` aborts as soon as upstream changes `main.py` (nothing gets updated). Update the Nuvolos copy like this, then check that it still imports:
+
+```bash
+git update-index --no-skip-worktree main.py
+git stash && git pull && git stash pop      # keeps your credentials; resolve a conflict by keeping upstream code + your two credential lines
+git update-index --skip-worktree main.py
+python -c "import main"
+```
 
 ### 3. Data
 
-The knowledge graph, embeddings, and document collection are provided on Nuvolos and are **not** stored in this repository. Set `DATA_DIR` to their location.
+The knowledge graph, embeddings, and document collection are provided on Nuvolos and are **not** stored in this repository. `DATA_DIR` (environment or `.env`) points at the folder with `graph.nt`; without it, `main.py` uses the first folder in `DATA_DIR_CANDIDATES` that contains `graph.nt`: `/files/dataset/space_mounts/atai-hs26/dataset`, the relative `DATA_DIR` constant in `main.py` (`../../space_mounts/atai-hs26/dataset/`, resolved against the folder of `main.py`), `/space_mounts/atai-hs26/dataset`, then `./dataset`. The chosen folder is logged at startup.
 
 #### Graph cache
 
-Parsing `graph.nt` takes ~2 minutes. The first run saves a pickled copy as `graph.pkl` next to it (or in the system temp folder if the data folder is read-only), and later runs load it in ~15 s. This is automatic: just run `python main.py` or `python -m scripts.try_nlq` once. The cache is git-ignored, specific to your machine and ~450 MB, so don't copy it between machines. Delete it to force a rebuild; it also rebuilds itself when `graph.nt` is newer.
+Parsing `graph.nt` takes 1.5-4 minutes depending on the machine. After the first parse a pickled copy (~450 MB) is written to the first writable place of: the data folder, the repository's `.cache/`, the system temp folder. Later runs load it in ~15-60 s. This is automatic: just run `python main.py` (wait for "Wrote graph cache" in the log; the bot writes it in the background and waits for the write before exiting) or `python -m scripts.try_nlq` once. A `.meta.json` next to the cache records the size, timestamp and SHA-1 of the `graph.nt` it was made from; a different `graph.nt` is parsed again. The cache is git-ignored and specific to your machine and Python/rdflib version, so don't copy it between machines. Delete it to force a rebuild.
 
 ### 4. Run
 
 ```bash
 python main.py
 ```
+
+The bot starts loading the graph in the background and logs in to Speakeasy right away, so it is online within seconds. A question that arrives before the graph is ready waits up to 40 s and otherwise gets a "still loading" reply; if the graph cannot be loaded at all, questions get a reply saying so (the log has the reason). When the event stream fails or ends, or posting a reply is rejected because the session expired (HTTP 401), the bot logs in again automatically (with back-off) and then posts the reply that was rejected. Known gap: a connection that silently hangs without closing is not detected, because speakeasypy opens the event stream without a read timeout.
+
+Factual answers use the course's template, `The factual answer is: Jeong Seo-kyeong and Park Chan-wook`; yes/no questions get "Yes." / "No.".
 
 ## Testing the question answering by hand
 
@@ -123,7 +138,8 @@ The report lists regressions (must be none), pending cases that now pass, answer
 - Run the tests before merging:
 
 ```bash
-pytest tests/
+pytest tests -m "not slow"     # fast unit tests (synthetic graphs, mocked Speakeasy)
+pytest tests -m slow           # real-graph tests and the regression set; need graph.nt via DATA_DIR or DATA_DIR_CANDIDATES
 ```
 
 - For any change under `nlq/`, also run `python -m scripts.regress` (see "Regression set" above) and make sure it reports no regressions before opening a PR.

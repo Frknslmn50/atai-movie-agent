@@ -10,10 +10,23 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS, XSD
 
 from nlq.entities import build_entity_index, normalize
-from nlq.nlq import MAX_ANSWERS, NlqEngine, answer, build_engine, strip_instruction_prefix
+from nlq.nlq import (
+    FACTUAL_ANSWER_PREFIX,
+    MAX_ANSWERS,
+    NlqEngine,
+    build_engine,
+    strip_instruction_prefix,
+)
+from nlq.nlq import answer as full_answer
 
 WD = "http://www.wikidata.org/entity/"
 WDT = "http://www.wikidata.org/prop/direct/"
+
+
+def answer(engine: NlqEngine, question: str) -> str:
+    """The reply without the "The factual answer is: " template prefix, which
+    test_answers_use_the_course_template checks once."""
+    return full_answer(engine, question).removeprefix(FACTUAL_ANSWER_PREFIX)
 
 
 def _e(qid: str) -> URIRef:
@@ -129,6 +142,16 @@ def test_entity_index_exact_and_without_leading_the():
 
 def test_forward_lookup(engine):
     assert answer(engine, "Who directed Inception?") == "Christopher Nolan"
+
+
+def test_answers_use_the_course_template(engine):
+    assert full_answer(engine, "Who directed Inception?") == (
+        "The factual answer is: Christopher Nolan"
+    )
+    assert full_answer(engine, "How many movies did Christopher Nolan direct?") == (
+        "The factual answer is: 3"
+    )
+    assert full_answer(engine, "Did Christopher Nolan direct Inception?") == "Yes."
 
 
 def test_forward_lookup_with_noun_phrasing(engine):
