@@ -21,7 +21,7 @@ from collections import Counter
 from rdflib import Graph, URIRef
 from rdflib.namespace import RDFS
 
-from nlq.entities import FILM, INSTANCE_OF
+from nlq.entities import build_film_classes, is_film
 
 P_GENRE = URIRef("http://www.wikidata.org/prop/direct/P136")
 
@@ -67,7 +67,8 @@ def _norm(text: str) -> str:
 class GenreIndex:
     """Genre phrases found in text, mapped to genre entities."""
 
-    def __init__(self, graph: Graph) -> None:
+    def __init__(self, graph: Graph, film_classes: frozenset[URIRef] | None = None) -> None:
+        self._film_classes = film_classes if film_classes is not None else build_film_classes(graph)
         self._entities: dict[str, tuple[int, int, URIRef]] = {}
         self.bare_words: frozenset[str] = frozenset()
         self._pattern: re.Pattern | None = None
@@ -84,7 +85,7 @@ class GenreIndex:
     def _build(self, graph: Graph) -> None:
         film_uses: Counter = Counter()
         for subject, genre in graph.subject_objects(P_GENRE):
-            if (subject, INSTANCE_OF, FILM) in graph:
+            if is_film(graph, subject, self._film_classes):
                 film_uses[genre] += 1
 
         bare: set[str] = set()

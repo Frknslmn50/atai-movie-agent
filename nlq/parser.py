@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from rdflib import Graph, URIRef
 
-from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity, rank_candidates
+from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
 from nlq.genres import P_GENRE
 from nlq.relations import FILM_PROPS, P_DATE, Lexicon, _p
@@ -142,7 +142,7 @@ def _singular_variants(span: str) -> list[str]:
 
 
 def _is_film(index: EntityIndex, graph: Graph, span: str) -> bool:
-    return any((c, INSTANCE_OF, FILM) in graph for c in index.candidates(span))
+    return any(is_film(graph, c, index.film_classes) for c in index.candidates(span))
 
 
 def extract_mention(
@@ -292,8 +292,8 @@ def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
 def _find_film(surface: str, index: EntityIndex, graph: Graph) -> URIRef | None:
     """The film a mention names (exact or fuzzy), or None if it names no film."""
     found = index.candidates(surface) or index.fuzzy_candidates(surface)
-    films = [c for c in found if (c, INSTANCE_OF, FILM) in graph]
-    return rank_candidates(graph, films, set())[0] if films else None
+    films = [c for c in found if is_film(graph, c, index.film_classes)]
+    return rank_candidates(graph, films, set(), index.film_classes)[0] if films else None
 
 
 def _link_generic(

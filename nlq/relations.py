@@ -195,7 +195,9 @@ def _compile(phrases: list[str]) -> re.Pattern:
 class Lexicon:
     """Compiled cue patterns, built once at startup."""
 
-    def __init__(self, graph: Graph | None = None) -> None:
+    def __init__(
+        self, graph: Graph | None = None, film_classes: frozenset[URIRef] | None = None
+    ) -> None:
         self._cue_patterns = [
             (props, _compile(phrases)) for props, phrases in _RELATION_CUES
         ]
@@ -207,7 +209,7 @@ class Lexicon:
         # No property labels at all (e.g. a tiny graph): an empty pattern would
         # match empty text everywhere, so there are no label cues then.
         self._label_cues = label_cues if label_cues and label_cues[1] else None
-        self._genres = GenreIndex(graph) if graph is not None else None
+        self._genres = GenreIndex(graph, film_classes) if graph is not None else None
 
     @property
     def genre_words(self) -> frozenset[str]:

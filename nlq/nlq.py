@@ -13,7 +13,7 @@ from kg.sparql import (
     format_answer,
     run_query,
 )
-from nlq.entities import EntityIndex, build_entity_index
+from nlq.entities import EntityIndex, build_entity_index, build_film_classes
 from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
@@ -55,7 +55,10 @@ class NlqEngine:
 
 def build_engine(graph: Graph) -> NlqEngine:
     """Index the graph's labels and relations (a few seconds, once)."""
-    return NlqEngine(graph, build_entity_index(graph), Lexicon(graph))
+    film_classes = build_film_classes(graph)
+    return NlqEngine(
+        graph, build_entity_index(graph, film_classes), Lexicon(graph, film_classes)
+    )
 
 
 def strip_instruction_prefix(question: str) -> str:
@@ -127,7 +130,7 @@ def answer(engine: NlqEngine, question: str) -> str:
         intent = parse_question(question, engine.graph, engine.index, engine.lexicon)
         if intent is None:
             return NOT_UNDERSTOOD_REPLY
-        query = build_query(intent)
+        query = build_query(intent, engine.index.film_classes)
         logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
         result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
         return _to_reply(intent, result)

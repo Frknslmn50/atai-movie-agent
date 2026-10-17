@@ -16,6 +16,37 @@ from rapidfuzz import fuzz, process
 WD_NS = "http://www.wikidata.org/entity/"
 FILM = URIRef(WD_NS + "Q11424")
 INSTANCE_OF = URIRef("http://www.wikidata.org/prop/direct/P31")
+SUBCLASS_OF = URIRef("http://www.wikidata.org/prop/direct/P279")
+
+# Subclasses of film in the graph that are not movies: a music "video album",
+# a TV pilot, "live action", a director's "cut", a "double feature".
+_NOT_MOVIE_CLASSES = frozenset(
+    URIRef(WD_NS + qid)
+    for qid in ("Q10590726", "Q653916", "Q517386", "Q26225677", "Q1251417")
+)
+
+
+def build_film_classes(graph: Graph) -> frozenset[URIRef]:
+    """`film` plus every subclass of it that has entities (animated film,
+    short film, television film, silent film...), found by following
+    "subclass of" links. Animated films are films, but the graph types them
+    as "animated film", so `P31 = film` alone misses about 7% of all movies.
+    """
+    classes = {FILM}
+    frontier = [FILM]
+    while frontier:
+        for sub in graph.subjects(SUBCLASS_OF, frontier.pop()):
+            if sub not in classes:
+                classes.add(sub)
+                frontier.append(sub)
+    classes -= _NOT_MOVIE_CLASSES
+    used = {c for c in classes if next(graph.subjects(INSTANCE_OF, c), None) is not None}
+    return frozenset(used | {FILM})
+
+
+def is_film(graph: Graph, entity: URIRef, film_classes: frozenset[URIRef]) -> bool:
+    """True if `entity` is an instance of film or one of its subclasses."""
+    return any(c in film_classes for c in graph.objects(entity, INSTANCE_OF))
 
 FUZZY_CUTOFF = 86
 
@@ -36,6 +67,7 @@ class EntityIndex:
     """Normalized label -> entity URIs, built once from the graph."""
 
     by_key: dict[str, list[URIRef]] = field(default_factory=dict)
+    film_classes: frozenset[URIRef] = frozenset({FILM})
     _keys: list[str] | None = None
 
     def add(self, label: str, entity: URIRef) -> None:
@@ -74,9 +106,13 @@ class EntityIndex:
         return list(self.by_key[hit[0]]) if hit else []
 
 
-def build_entity_index(graph: Graph) -> EntityIndex:
+def build_entity_index(
+    graph: Graph, film_classes: frozenset[URIRef] | None = None
+) -> EntityIndex:
     """One pass over the graph's `rdfs:label` triples for wd: entities."""
-    index = EntityIndex()
+    index = EntityIndex(
+        film_classes=film_classes if film_classes is not None else build_film_classes(graph)
+    )
     for subject, label in graph.subject_objects(RDFS.label):
         if isinstance(subject, URIRef) and subject.startswith(WD_NS):
             index.add(str(label), subject)
@@ -95,15 +131,19 @@ def _participation(graph: Graph, entity: URIRef, props: set[URIRef]) -> int:
 
 
 def rank_candidates(
-    graph: Graph, candidates: list[URIRef], hints: set[URIRef]
+    graph: Graph,
+    candidates: list[URIRef],
+    hints: set[URIRef],
+    film_classes: frozenset[URIRef] = frozenset({FILM}),
 ) -> list[URIRef]:
     """Order candidates: those fitting the question's relation first, then
-    films, then the best-connected entity."""
+    films (any kind, so the animated "Up" ranks like the live-action "Up!"),
+    then the best-connected entity."""
 
     def key(entity: URIRef):
-        is_film = (entity, INSTANCE_OF, FILM) in graph
+        film = is_film(graph, entity, film_classes)
         degree = sum(1 for _ in graph.predicate_objects(entity))
-        return (_participation(graph, entity, hints), is_film, degree)
+        return (_participation(graph, entity, hints), film, degree)
 
     return sorted(candidates, key=key, reverse=True)
 
@@ -115,4 +155,4 @@ def link_entity(
     found = index.candidates(mention) or index.fuzzy_candidates(mention)
     if not found:
         return None
-    return rank_candidates(graph, found, hints or set())[0]
+    return rank_candidates(graph, found, hints or set(), index.film_classes)[0]

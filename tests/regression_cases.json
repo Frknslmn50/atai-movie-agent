@@ -7,12 +7,12 @@
   },
   {
    "q": "How many comedy films were released after 2010?",
-   "expected": "339",
+   "expected": "398",
    "category": "aggregation/count"
   },
   {
    "q": "How many films are comedies?",
-   "expected": "2101",
+   "expected": "2291",
    "category": "aggregation/count"
   },
   {
@@ -22,12 +22,12 @@
   },
   {
    "q": "How many films did Christopher Lee star in?",
-   "expected": "53",
+   "expected": "55",
    "category": "aggregation/count"
   },
   {
    "q": "How many films did Donald Sutherland star in?",
-   "expected": "49",
+   "expected": "51",
    "category": "aggregation/count"
   },
   {
@@ -37,7 +37,7 @@
   },
   {
    "q": "How many films did Steven Spielberg direct after 1990?",
-   "expected": "20",
+   "expected": "21",
    "category": "aggregation/count"
   },
   {
@@ -52,12 +52,12 @@
   },
   {
    "q": "How many films starring Christopher Lee are there?",
-   "expected": "53",
+   "expected": "55",
    "category": "aggregation/count"
   },
   {
    "q": "How many films starring Donald Sutherland are there?",
-   "expected": "49",
+   "expected": "51",
    "category": "aggregation/count"
   },
   {
@@ -67,7 +67,7 @@
   },
   {
    "q": "How many horror films are there?",
-   "expected": "1086",
+   "expected": "1117",
    "category": "aggregation/count"
   },
   {
@@ -77,7 +77,7 @@
   },
   {
    "q": "How many movies did Christopher Lee appear in?",
-   "expected": "53",
+   "expected": "55",
    "category": "aggregation/count"
   },
   {
@@ -97,12 +97,12 @@
   },
   {
    "q": "How many movies starred Donald Sutherland?",
-   "expected": "49",
+   "expected": "51",
    "category": "aggregation/count"
   },
   {
    "q": "How many science fiction films are there?",
-   "expected": "967",
+   "expected": "1045",
    "category": "aggregation/count"
   },
   {
@@ -112,7 +112,7 @@
   },
   {
    "q": "Number of films starring Donald Sutherland",
-   "expected": "49",
+   "expected": "51",
    "category": "aggregation/count"
   },
   {
@@ -167,7 +167,7 @@
   },
   {
    "q": "How many comedy films came out in 1985?",
-   "expected": "46",
+   "expected": "48",
    "category": "aggregation/count+year"
   },
   {
@@ -182,7 +182,7 @@
   },
   {
    "q": "How many horror films were released in 1999?",
-   "expected": "18",
+   "expected": "19",
    "category": "aggregation/count+year"
   },
   {
@@ -252,7 +252,7 @@
   },
   {
    "q": "What is the oldest horror film?",
-   "expected": "L'Inferno",
+   "expected": "The Haunted Castle",
    "category": "aggregation/earliest"
   },
   {
@@ -437,12 +437,12 @@
   },
   {
    "q": "Give me the top 5 highest rated comedy films",
-   "expected": "Fear of a Black Hat II, Forrest Gump, The Great Dictator, Ringmaster Vol. 2, Lage Raho Munna Bhai, The Legend of 1900, and Don't Grieve",
+   "expected": "Fear of a Black Hat II, Forrest Gump, Heart of a Dog, The Great Dictator, and Ringmaster Vol. 2",
    "category": "aggregation/topN"
   },
   {
    "q": "List the 3 highest rated films starring Donald Sutherland",
-   "expected": "Pride & Prejudice, A Time to Kill, Fellini's Casanova, and Cold Mountain",
+   "expected": "Pride & Prejudice, Citizen X, and A Time to Kill",
    "category": "aggregation/topN"
   },
   {
@@ -477,7 +477,7 @@
   },
   {
    "q": "What are the top 3 highest rated comedy films released after 2000?",
-   "expected": "Lage Raho Munna Bhai, Volver, You, the Living, House of Flying Daggers, A Touch of Spice, and As It Is in Heaven",
+   "expected": "Lage Raho Munna Bhai, Fantastic Mr. Fox, and Volver",
    "category": "aggregation/topN"
   },
   {
@@ -557,7 +557,7 @@
   },
   {
    "q": "Which films did Steven Spielberg direct since 2005?",
-   "expected": "Indiana Jones and the Kingdom of the Crystal Skull, Lincoln, The BFG, War of the Worlds, War Horse, Bridge of Spies, The Fabelmans, Munich, The Post, and West Side Story",
+   "expected": "Munich, The Fabelmans, The BFG, War of the Worlds, Indiana Jones and the Kingdom of the Crystal Skull, West Side Story, Lincoln, The Adventures of Tintin: The Secret of the Unicorn, War Horse, The Post, and Bridge of Spies",
    "category": "aggregation/year"
   },
   {
@@ -612,7 +612,7 @@
   },
   {
    "q": "Which movies directed by Steven Spielberg came out after 2005?",
-   "expected": "Indiana Jones and the Kingdom of the Crystal Skull, Lincoln, The BFG, War Horse, Bridge of Spies, The Fabelmans, The Post, and West Side Story",
+   "expected": "The Fabelmans, The BFG, Indiana Jones and the Kingdom of the Crystal Skull, West Side Story, Lincoln, The Adventures of Tintin: The Secret of the Unicorn, War Horse, The Post, and Bridge of Spies",
    "category": "aggregation/year"
   },
   {
@@ -712,7 +712,7 @@
   },
   {
    "q": "Which comedies were directed by Wes Anderson?",
-   "expected": "Bottle Rocket, The Grand Budapest Hotel, The Darjeeling Limited, The Royal Tenenbaums, Rushmore, and The Life Aquatic with Steve Zissou",
+   "expected": "Fantastic Mr. Fox, Bottle Rocket, The Grand Budapest Hotel, The Darjeeling Limited, Isle of Dogs, The Royal Tenenbaums, Rushmore, and The Life Aquatic with Steve Zissou",
    "category": "negation/control"
   },
   {
@@ -749,6 +749,11 @@
    "q": "Which films directed by Wes Anderson except comedies?",
    "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
    "category": "negation/except"
+  },
+  {
+   "q": "Which films did Wes Anderson direct except Rushmore?",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2, Bottle Rocket, The Darjeeling Limited, The Life Aquatic with Steve Zissou, Isle of Dogs, Fantastic Mr. Fox, The Grand Budapest Hotel, Moonrise Kingdom, and The Royal Tenenbaums",
+   "category": "negation/exclude-entity"
   },
   {
    "q": "Which films directed by Stanley Kubrick other than Lolita are not war films?",
@@ -792,7 +797,7 @@
   },
   {
    "q": "Which films directed by Wes Anderson are not dramas?",
-   "expected": "The Royal Tenenbaums and Bottle Rocket",
+   "expected": "Bottle Rocket, Isle of Dogs, Fantastic Mr. Fox, and The Royal Tenenbaums",
    "category": "negation/generic-link"
   },
   {
@@ -917,7 +922,7 @@
   },
   {
    "q": "Which films directed by Ridley Scott are not from the United Kingdom?",
-   "expected": "Black Rain, All the Money in the World, Body of Lies, Blade Runner, Black Hawk Down, The Martian, G.I. Jane, American Gangster, and Someone to Watch Over Me",
+   "expected": "Blade Runner, Black Hawk Down, The Martian, Someone to Watch Over Me, American Gangster, G.I. Jane, Black Rain, 1984, All the Money in the World, and Body of Lies",
    "category": "negation/not-country"
   },
   {
@@ -1285,21 +1290,6 @@
     "49"
    ],
    "category": "aggregation/count"
-  },
-  {
-   "q": "Which films did Wes Anderson direct except Rushmore?",
-   "expected_items": [
-    "Bottle Rocket",
-    "Fantastic Mr. Fox",
-    "Isle of Dogs",
-    "Moonrise Kingdom",
-    "The Darjeeling Limited",
-    "The Grand Budapest Hotel",
-    "The Life Aquatic with Steve Zissou",
-    "The Life Aquatic with Steve Zissou Vol. 2",
-    "The Royal Tenenbaums"
-   ],
-   "category": "negation/exclude-entity"
   },
   {
    "q": "Which films produced by Stanley Kubrick were not directed by him?",

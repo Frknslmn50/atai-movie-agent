@@ -83,6 +83,20 @@ def engine() -> NlqEngine:
     _add(g, _e("Q2"), _p("P495"), _e("Q30"))
     _add(g, _e("Q3"), _p("P495"), _e("Q31"))
     _label(g, _e("Q31"), "United States")
+    # Animated films are typed "animated film" (a subclass of film).
+    _label(g, _e("Q40"), "animated film")
+    _add(g, _e("Q40"), _p("P279"), film)
+    for qid, director, date in [("Q95", "Q13", "1900-01-01"), ("Q96", "Q13", "2009-05-29")]:
+        _add(g, _e(qid), _p("P31"), _e("Q40"))
+        _add(g, _e(qid), _p("P57"), _e(director))
+        _add(g, _e(qid), _p("P577"), Literal(date, datatype=XSD.date))
+    _label(g, _e("Q95"), "Toon")
+    # Two films called "Same Name": the animated one is better connected.
+    _label(g, _e("Q96"), "Same Name")
+    _add(g, _e("Q96"), _p("P364"), _e("Q31"))  # extra connections, no genre
+    _label(g, _e("Q97"), "Same Name")
+    _add(g, _e("Q97"), _p("P31"), film)
+    _add(g, _e("Q97"), _p("P57"), _e("Q12"))
     _add(g, _e("Q10"), _p("P27"), _e("Q30"))
     _label(g, _e("Q30"), "United Kingdom")
     for pid, text in [("P57", "director"), ("P136", "genre"), ("P577", "publication date")]:
@@ -234,6 +248,25 @@ def test_producing_in_a_country_means_country_of_origin(engine):
     assert _items(uk) == {"Inception", "Dunkirk"}
     not_us = "Which films directed by Christopher Nolan were not produced in the United States?"
     assert _items(answer(engine, not_us)) == {"Inception", "Dunkirk"}
+
+
+def test_animated_films_count_as_films_when_a_relation_narrows_the_question(engine):
+    """Animated films are films, typed as a subclass of film in the graph."""
+    reply = answer(engine, "Which films did Nora Ephron direct?")
+    assert {"Toon", "Same Name", "Rom A"} <= _items(reply)
+    assert answer(engine, "How many films did Nora Ephron direct?") == "5"
+
+
+def test_without_a_relation_film_means_exactly_film(engine):
+    """"Earliest film" is the plain film class, as in the course's own queries:
+    the animated "Toon" (1900) must not win over Star Wars (1977)."""
+    assert answer(engine, "What is the earliest film?") == "Star Wars"
+
+
+def test_animated_film_ranks_like_any_other_film_when_names_clash(engine):
+    # Two films called "Same Name": the animated, better connected one wins
+    # (the animated "Up" used to lose to the 1976 "Up!").
+    assert answer(engine, "Who directed Same Name?") == "Nora Ephron"
 
 
 def test_genre_next_to_a_year_filter(engine):
