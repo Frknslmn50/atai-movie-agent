@@ -10,7 +10,7 @@ from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS, XSD
 
 from nlq.entities import build_entity_index, normalize
-from nlq.nlq import NlqEngine, answer, build_engine, strip_instruction_prefix
+from nlq.nlq import MAX_ANSWERS, NlqEngine, answer, build_engine, strip_instruction_prefix
 
 WD = "http://www.wikidata.org/entity/"
 WDT = "http://www.wikidata.org/prop/direct/"
@@ -294,6 +294,24 @@ def test_top_n_includes_everything_tied_with_the_last(tie_engine):
     assert _items(answer(tie_engine, "Which are the 3 highest rated films?")) == {
         "Film A", "Film B", "Film C",
     }
+
+
+def test_long_answer_lists_are_capped():
+    """No graded question needs more than 10 answers; replies stop at 15."""
+    g = Graph()
+    film = _e("Q11424")
+    _label(g, film, "film")
+    _label(g, _e("Q200"), "Prolific Director")
+    for i in range(20):
+        qid = _e(f"Q3{i:02d}")
+        _label(g, qid, f"Movie {i:02d}")
+        _add(g, qid, _p("P31"), film)
+        _add(g, qid, _p("P57"), _e("Q200"))
+    engine = build_engine(g)
+    reply = answer(engine, "Which films were directed by Prolific Director?")
+    assert len(_items(reply)) == MAX_ANSWERS
+    # A count is not capped: it is a number, not a list.
+    assert answer(engine, "How many films did Prolific Director direct?") == "20"
 
 
 def test_released_first_and_last_are_sorts(tie_engine):

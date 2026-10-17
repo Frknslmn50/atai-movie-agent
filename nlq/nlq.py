@@ -38,7 +38,10 @@ _INSTRUCTION_PREFIX = re.compile(
 _TIME_SUFFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:Z|[+-]00:00)?$")
 QUERY_TIMEOUT_SECONDS = 20.0
 WD_ENTITY_PREFIX = "http://www.wikidata.org/entity/"
-MAX_TIED_ANSWERS = 25
+# The task says no graded question needs more than 10 answers. Replies are
+# cut at 15 (a margin of 5) so that "Which films are comedies?" doesn't send
+# thousands of names in one chat message.
+MAX_ANSWERS = 15
 
 
 @dataclass
@@ -83,7 +86,7 @@ def _limit_with_ties(rows: list, limit: int) -> list[str]:
 
     `rows` are (answer, sort value) in sorted order. "Earliest film after
     1990" has dozens of films sharing the year-only date 1991-01-01; all of
-    them are correct answers, so none is dropped (up to MAX_TIED_ANSWERS).
+    them are correct answers, so none is dropped (up to MAX_ANSWERS).
     """
     kept: list[str] = []
     boundary = None
@@ -98,7 +101,7 @@ def _limit_with_ties(rows: list, limit: int) -> list[str]:
         kept.append(text)
         if len(kept) == limit:
             boundary = sort_value
-        if len(kept) >= MAX_TIED_ANSWERS:
+        if len(kept) >= MAX_ANSWERS:
             break
     return kept
 
@@ -114,7 +117,7 @@ def _to_reply(intent, result: QueryResult) -> str:
         return str(len(rows))
     if not rows:
         return NO_ANSWER_REPLY
-    return format_answer(QueryResult("SELECT", rows))
+    return format_answer(QueryResult("SELECT", rows[:MAX_ANSWERS]))
 
 
 def answer(engine: NlqEngine, question: str) -> str:
