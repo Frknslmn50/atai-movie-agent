@@ -83,6 +83,17 @@ def engine() -> NlqEngine:
     _add(g, _e("Q2"), _p("P495"), _e("Q30"))
     _add(g, _e("Q3"), _p("P495"), _e("Q31"))
     _label(g, _e("Q31"), "United States")
+    # More relations for the phrasing tests: cast, composer, language, box
+    # office, narrative location and a person's occupation.
+    for qid, label in [("Q14", "Actor One"), ("Q15", "Hans Z"), ("Q16", "English"),
+                       ("Q17", "Brooklyn"), ("Q18", "film director")]:
+        _label(g, _e(qid), label)
+    _add(g, _e("Q1"), _p("P161"), _e("Q14"))
+    _add(g, _e("Q1"), _p("P86"), _e("Q15"))
+    _add(g, _e("Q1"), _p("P364"), _e("Q16"))
+    _add(g, _e("Q1"), _p("P2142"), Literal(1000.0))
+    _add(g, _e("Q2"), _p("P840"), _e("Q17"))
+    _add(g, _e("Q10"), _p("P106"), _e("Q18"))
     # Animated films are typed "animated film" (a subclass of film).
     _label(g, _e("Q40"), "animated film")
     _add(g, _e("Q40"), _p("P279"), film)
@@ -267,6 +278,55 @@ def test_animated_film_ranks_like_any_other_film_when_names_clash(engine):
     # Two films called "Same Name": the animated, better connected one wins
     # (the animated "Up" used to lose to the 1976 "Up!").
     assert answer(engine, "Who directed Same Name?") == "Nora Ephron"
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        # cast
+        ("Who's in Inception?", "Actor One"),
+        ("Which actors are featured in Inception?", "Actor One"),
+        ("In how many films did Actor One act?", "1"),
+        ("In how many movies did Actor One appear?", "1"),
+        ("Which movies feature Actor One?", "Inception"),
+        # release date
+        ("When did Inception hit theaters?", "2010-07-16"),
+        ("In which year did Inception come out?", "2010-07-16"),
+        ("On what date was Inception released?", "2010-07-16"),
+        # genre, language, writer, director, composer, box office, occupation
+        ("What genre is Inception classified as?", "science fiction film"),
+        ("What language do they speak in Inception?", "English"),
+        ("Which language is spoken in Inception?", "English"),
+        ("Who wrote Inception's script?", "Christopher Nolan"),
+        ("Who is credited with writing the screenplay of Inception?", "Christopher Nolan"),
+        ("Who is the director behind Inception?", "Christopher Nolan"),
+        ("Who wrote the music for Inception?", "Hans Z"),
+        ("Who composed Inception's soundtrack?", "Hans Z"),
+        ("How much did Inception gross?", "1000"),
+        ("What does Christopher Nolan do for a living?", "film director"),
+    ],
+)
+def test_more_ways_to_phrase_a_relation(engine, question, expected):
+    assert answer(engine, question) == expected
+
+
+def test_made_is_director_only_without_a_stronger_relation_word(engine):
+    # Alone, "made" means director...
+    assert answer(engine, "Who made Inception?") == "Christopher Nolan"
+    made_by = answer(engine, "Which films were made by Christopher Nolan?")
+    assert _items(made_by) == {"Inception", "Dunkirk", "Following"}
+    # ...next to a country, language or year word it is only filler.
+    assert answer(engine, "In which country was Inception made?") == "United Kingdom"
+    assert answer(engine, "In which language was Inception originally made?") == "English"
+    assert answer(engine, "Which films were made in 2017?") == "Dunkirk"
+
+
+def test_where_questions_need_from_or_set(engine):
+    assert answer(engine, "Where is Inception from?") == "United Kingdom"
+    assert answer(engine, "where's inception from") == "United Kingdom"
+    assert answer(engine, "Where is Dunkirk set?") == "Brooklyn"
+    assert answer(engine, "Name the country Inception comes from.") == "United Kingdom"
+    assert answer(engine, "Inception originates from which country?") == "United Kingdom"
 
 
 def test_genre_next_to_a_year_filter(engine):

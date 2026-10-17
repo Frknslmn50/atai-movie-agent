@@ -22,7 +22,7 @@ from rdflib import Graph, URIRef
 from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
 from nlq.genres import P_GENRE
-from nlq.relations import FILM_PROPS, P_DATE, Lexicon, _p
+from nlq.relations import FILM_PROPS, P_DATE, Lexicon, WeakCue, _p
 
 FILLERS = frozenset(
     """
@@ -34,6 +34,7 @@ FILLERS = frozenset(
     i you we they he she
     receive receives received receiving
     belong belongs belonging genre genres
+    feature features originally
     """.split()
 )
 _YES_NO_STARTERS = frozenset(
@@ -349,7 +350,11 @@ def _absorb_year_context(items: list[tuple]) -> None:
     text = _DATE_VERBS_AT_END.sub("", items[-1][1].rstrip())
     items[-1] = ("S", text)
     only_fillers = all(t.lower() in FILLERS for t in _clean_tokens(text))
-    if only_fillers and len(items) >= 2 and items[-2] == ("C", (P_DATE,)):
+    previous = items[-2] if len(items) >= 2 else None
+    date_like = previous is not None and previous[0] == "C" and (
+        previous[1] == (P_DATE,) or isinstance(previous[1], WeakCue)  # "made in 1999"
+    )
+    if only_fillers and date_like:
         del items[-2:]
 
 
@@ -388,6 +393,9 @@ def parse_question(
             _absorb_year_context(items)
             years.extend(span.payload)
     items.append(("S", low[pos:]))
+    if any(i[0] == "C" and not isinstance(i[1], WeakCue) for i in items):
+        # A weak cue ("made") is only filler next to a stronger relation word.
+        items = [i for i in items if not (i[0] == "C" and isinstance(i[1], WeakCue))]
 
     first_word = low.split()[0] if low.split() else ""
     yes_no = first_word in _YES_NO_STARTERS

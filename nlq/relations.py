@@ -49,12 +49,16 @@ FILM_PROPS = {
 
 # (alternative properties, phrases/regexes). Longest phrase wins on overlap.
 _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
-    ((P_DIRECTOR,), ["directed by", "directors?", "directed", "directing", "directs?"]),
+    ((P_DIRECTOR,), [
+        "directed by", "directors?", "directed", "directing", "directs?",
+        "directors? behind", "filmmakers?", "helmed by", "helmed",
+    ]),
     (
         (P_SCREENWRITER,),
         [
             "written by", "screenplays?", "screenwriters?", "screen writers?",
             "scriptwriters?", "writers?", "wrote", "written", "writes?",
+            "scripts?", "scripted by", "credited with writing", "credited as (?:a )?writer", "penned",
         ],
     ),
     ((P_PRODUCER,), ["produced by", "producers?", "produced", "produces?"]),
@@ -63,19 +67,37 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
         [
             "starring", "starred in", "stars in", "star in", "starred", "stars?",
             "acted in", "acts in", "act in", "actors?", "actresses", "actress",
-            "cast members?", "cast", "appear(?:ed|s)? in", "featuring",
-            "played in", "plays? in",
+            "cast members?", "cast", "appear(?:ed|s|ing)?(?: in)?", "featuring",
+            "(?:is |are |was |were )?featured(?: in)?", "features?(?! films?)",
+            "act(?:ed|s|ing)?(?: in)?", "played in", "plays? in",
+            "who(?:'s|’s| is| are| was| were) in",
         ],
     ),
-    ((P_GENRE,), ["genres?", "kinds? of (?:movie|film)s?", "types? of (?:movie|film)s?"]),
+    ((P_GENRE,), [
+        "genres?", "kinds? of (?:movie|film)s?", "types? of (?:movie|film)s?",
+        "classified as", "categori[sz]ed as",
+    ]),
     (
         (P_DATE,),
         [
             "release dates?", "released", "come out", "came out", "comes out",
             "premiered?", "publication dates?", "published",
+            "hit (?:the )?(?:theat(?:er|re)s?|cinemas?)",
+            "(?:on )?(?:what|which) (?:date|day)", "(?:in )?(?:what|which) year",
         ],
     ),
     ((P_ORIGIN, P_CITIZEN, _p("P17")), ["countries", "country"]),
+    # Same alternatives as "country", so "originates from which country" merges
+    # into one relation instead of a two-step chain.
+    (
+        (P_ORIGIN, P_CITIZEN, _p("P17")),
+        [
+            "(?:comes?|came|originat(?:es?|ed|ing))(?: from)?",
+            # "where is Parasite from": "where" only counts as a country question
+            # when "from" follows, so "where was X born" is not affected.
+            r"where(?:'s|’s| is| are| was)(?=[^?]*\bfrom\b)",
+        ],
+    ),
     ((P_ORIGIN,), ["countries of origin", "country of origin", "origin countries"]),
     (
         (P_CITIZEN,),
@@ -84,23 +106,33 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
             "citizenship", "citizens? of",
         ],
     ),
-    ((P_LANGUAGE, _p("P1412")), ["original languages?", "languages?"]),
+    ((P_LANGUAGE, _p("P1412")), ["original languages?", "languages?", "speaks?", "spoken", "spoke"]),
     ((_p("P345"),), ["imdb ids?", "imdb"]),
-    ((_p("P86"),), ["composed by", "composers?", "composed", "music by", "music", "score"]),
+    ((_p("P86"),), [
+        "composed by", "composers?", "composed", "music by", "music", "score",
+        "soundtracks?", "(?:wrote|write|writes|written) (?:the )?(?:music|score|soundtrack)",
+    ]),
     ((_p("P344"),), ["directors? of photography", "cinematograph(?:er|ers|y)"]),
     ((_p("P1040"),), ["film editors?", "edited by", "editors?", "edited"]),
     ((_p("P272"),), ["production compan(?:y|ies)", "studios?"]),
     ((_p("P750"),), ["distributed by", "distributors?", "distributed"]),
-    ((_p("P840"),), ["narrative locations?", "set in", "takes? place in"]),
+    (
+        (_p("P840"),),
+        [
+            "narrative locations?", "set in", "takes? place in",
+            # "Where is Little Men set?": where + a trailing "set".
+            r"where(?:'s|’s| is| was)(?=[^?]*\bset\b)", r"set(?=\s*\??\s*$)",
+        ],
+    ),
     ((_p("P915"),), ["filming locations?", "filmed in", "shot in", "filmed", "shot"]),
-    ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won"]),
+    ((_p("P166"),), ["awards? (?:received|won)", "awards?", "won", "wins?", "winning"]),
     ((_p("P1411"),), ["nominated for", "nominations?"]),
-    ((P_BOX_OFFICE,), ["box office", "grossed"]),
+    ((P_BOX_OFFICE,), ["box office", "gross(?:ed|es)?", "earn(?:ed|s)?"]),
     ((_p("P19"),), ["place of birth", "born in", "birthplace", "born"]),
     ((_p("P569"),), ["date of birth", "birthday"]),
     ((_p("P20"),), ["place of death", "died in"]),
     ((_p("P26"),), ["spouses?", "married to", "wife", "husband"]),
-    ((_p("P106"),), ["occupations?", "professions?"]),
+    ((_p("P106"),), ["occupations?", "professions?", "for a (?:living|job)"]),
     ((_p("P21"),), ["gender", "sex"]),
     ((_p("P69"),), ["educated at", "studied at", "alma mater", "universit(?:y|ies)"]),
     ((DDIS_RATING,), ["ratings?", "rated"]),
@@ -176,6 +208,20 @@ _LABEL_CUE_BLOCKLIST = {
 }
 
 
+class WeakCue(tuple):
+    """A relation cue that only counts when no stronger relation word is present.
+
+    "Who made Parasite?" means its director, but in "In which country was
+    Parasite made?" the word "made" is just filler: the country word carries
+    the relation. The parser drops weak cues whenever a strong cue exists.
+    """
+
+
+_WEAK_CUES: list[tuple[WeakCue, list[str]]] = [
+    (WeakCue((P_DIRECTOR,)), ["made by", "made", "makes?", "making"]),
+]
+
+
 @dataclass(frozen=True)
 class Span:
     """A recognised modifier or relation cue covering text[start:end]."""
@@ -199,7 +245,7 @@ class Lexicon:
         self, graph: Graph | None = None, film_classes: frozenset[URIRef] | None = None
     ) -> None:
         self._cue_patterns = [
-            (props, _compile(phrases)) for props, phrases in _RELATION_CUES
+            (props, _compile(phrases)) for props, phrases in _RELATION_CUES + _WEAK_CUES
         ]
         self._sort_patterns = [
             (re.compile(r"(?<!\w)(?:" + rx + r")(?!\w)"), prop, direction)
@@ -256,7 +302,10 @@ class Lexicon:
             found.append(Span(m.start(), m.end(), "year", [(">=", start), ("<", start + 10)], 0))
         if self._genres is not None:
             for start, end, genre in self._genres.scan(text):
-                found.append(Span(start, end, "genre", genre, 0))
+                # Lower priority than relation cues: on the very same words
+                # ("soundtrack" is also a genre) the relation reading wins;
+                # a longer genre phrase still beats a shorter cue.
+                found.append(Span(start, end, "genre", genre, 2))
         for props, rx in self._cue_patterns:
             for m in rx.finditer(text):
                 found.append(Span(m.start(), m.end(), "cue", props, 1))

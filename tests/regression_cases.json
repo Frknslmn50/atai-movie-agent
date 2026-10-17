@@ -1056,7 +1056,1247 @@
    "category": "negation/without"
   },
   {
+   "q": "How many crime films did Martin Scorsese direct?",
+   "expected": "11",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "How many movies has Clint Eastwood directed?",
+   "expected": "31",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "In how many films did Michael Caine act?",
+   "expected": "55",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "List the two best rated films starring Michael Caine",
+   "expected": "Dressed to Kill and Deathtrap",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Number of films starring Meryl Streep",
+   "expected": "44",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films did Martin Scorsese direct?",
+   "expected": "27",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films did Robert De Niro star in?",
+   "expected": "63",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many movies starred Liam Neeson?",
+   "expected": "54",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many thrillers starred Liam Neeson?",
+   "expected": "9",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the 3 lowest rated films directed by Clint Eastwood?",
+   "expected": "Bronco Billy, Sudden Impact, and Breezy",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the top 3 highest rated films directed by Martin Scorsese?",
+   "expected": "A Personal Journey with Martin Scorsese Through American Movies and Cape Fear",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the top 3 highest rated western films?",
+   "expected": "Unforgiven, My Darling Clementine, and Tombstone",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is Michael Caine's most recent movie?",
+   "expected": "Dunkirk",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the highest rated film directed by Martin Scorsese?",
+   "expected": "A Personal Journey with Martin Scorsese Through American Movies",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the latest film directed by Martin Scorsese?",
+   "expected": "The Irishman",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the lowest rated romantic comedy?",
+   "expected": "Yes, Giorgio",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the newest documentary film?",
+   "expected": "Four Daughters Vol. 2",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the worst rated film with Liam Neeson?",
+   "expected": "Ethan Frome and A Prayer for the Dying",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which Billy Wilder movie has the highest rating?",
+   "expected": "A Foreign Affair",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which comedies did Billy Wilder direct?",
+   "expected": "The Fortune Cookie, Stalag 17, Kiss Me, Stupid, The Seven Year Itch, One, Two, Three, and Irma la Douce",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Top 5 rated films starring Robert De Niro",
+   "expected": "Once Upon a Time in America, Sleepers, Stardust, Cape Fear, and Men of Honor",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What are the top three highest rated romantic comedies?",
+   "expected": "Rafter Romance Returns, Forrest Gump, and Andaz Apna Apna",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the best rated fantasy film?",
+   "expected": "The Lord of the Rings: The Fellowship of the Ring",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the earliest film directed by Clint Eastwood?",
+   "expected": "Play Misty for Me",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the first film starring Robert De Niro?",
+   "expected": "Mean Streets and Bang the Drum Slowly",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the highest rated film starring Meryl Streep?",
+   "expected": "Kramer vs. Kramer",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the highest rated western film?",
+   "expected": "Unforgiven",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the latest war film?",
+   "expected": "Da 5 Bloods II",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the lowest rated movie directed by Clint Eastwood?",
+   "expected": "Bronco Billy",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the number of films directed by Billy Wilder?",
+   "expected": "23",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Which film noir movies did Billy Wilder direct?",
+   "expected": "Sunset Boulevard, Double Indemnity, The Lost Weekend, and Ace in the Hole",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "How many films directed by Mel Brooks are not parody films?",
+   "expected": "3",
+   "category": "round2/genre"
+  },
+  {
+   "q": "How many thrillers did David Lynch direct?",
+   "expected": "3",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many Western films did Raoul Walsh direct?",
+   "expected": "6",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What genre is Western?",
+   "expected": "comedy film, comedy drama, and road movie",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the highest rated documentary film?",
+   "expected": "A Personal Journey with Martin Scorsese Through American Movies",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the highest rated war film directed by Stanley Kubrick?",
+   "expected": "Full Metal Jacket",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which Western films did Sergio Leone direct?",
+   "expected": "The Good, the Bad and the Ugly, Once Upon a Time in the West, A Fistful of Dollars, and For a Few Dollars More",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which fantasy films did Peter Jackson direct?",
+   "expected": "The Lord of the Rings: The Fellowship of the Ring, The Lord of the Rings: The Return of the King, The Lord of the Rings: The Two Towers, The Hobbit: The Desolation of Smaug, The Hobbit: The Battle of the Five Armies, The Hobbit: An Unexpected Journey, and The Lovely Bones",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films are war dramas?",
+   "expected": "Red Cherry, Assembly, Schindler's List, Apocalypse Now, Kundun, The Flowers of War, and The Deer Hunter",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films belong to the genre jukebox musical?",
+   "expected": "Across the Universe and Alvin and the Chipmunks",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by David Lynch are not mystery films?",
+   "expected": "Eraserhead, The Elephant Man, Wild at Heart, Dune, Wild at Heart Vol. 2, and The Straight Story",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Sergio Leone are not spaghetti westerns?",
+   "expected": "Once Upon a Time in America and Sodom and Gomorrah",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films have the genre acid Western?",
+   "expected": "Dead Man and El Topo",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Life, Animated?",
+   "expected": "Roger Ross Williams",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed The Rocky Horror Picture Show?",
+   "expected": "Jim Sharman",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed True Crime?",
+   "expected": "Pat Verducci",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed War Horse?",
+   "expected": "Steven Spielberg",
+   "category": "round2/genre"
+  },
+  {
+   "q": "What is the best rated musical?",
+   "expected": "Undrawn Ball Stick",
+   "category": "round2/genre"
+  },
+  {
+   "q": "What is the genre of Romance?",
+   "expected": "drama film and romance film",
+   "category": "round2/genre"
+  },
+  {
+   "q": "What is the genre of The Rocky Horror Picture Show?",
+   "expected": "comedy horror, musical film, horror film, science fiction film, LGBT-related film, and erotic thriller",
+   "category": "round2/genre"
+  },
+  {
+   "q": "What is the lowest rated Western film?",
+   "expected": "Steel Frontier and Wagons East!",
+   "category": "round2/genre"
+  },
+  {
+   "q": "When was Horror Express released?",
+   "expected": "1972-09-30",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films are animal horror films?",
+   "expected": "Long Weekend, When Dinosaurs Ruled the Earth, and Kingdom of the Spiders",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films are historical documentary films?",
+   "expected": "The Little Church That Could",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films are musical comedies?",
+   "expected": "Rock 'n' Roll High School, Alice in Wonderland, Hum Tum, Barbie, Ivan Vasilievich: Back to the Future, Mamma Mia!, That Night in Rio, and Safety in Numbers",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films are of the genre stop-motion animated film?",
+   "expected": "Wallace and Gromit: Vengeance Most Fowl",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films directed by Mel Brooks are not parody films?",
+   "expected": "The Producers, History of the World, Part I, and Life Stinks",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films directed by Sergio Leone are not Western films?",
+   "expected": "Once Upon a Time in America and Sodom and Gomorrah",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films directed by Sergio Leone are of the genre Western film?",
+   "expected": "The Good, the Bad and the Ugly, Once Upon a Time in the West, A Fistful of Dollars, and For a Few Dollars More",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films directed by Tim Burton are not fantasy films?",
+   "expected": "Planet of the Apes, Big Eyes, Mars Attacks!, Ed Wood, Pee-wee's Big Adventure, Batman, and Sweeney Todd: The Demon Barber of Fleet Street",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which horror films did Roman Polanski direct?",
+   "expected": "The Tenant, Rosemary's Baby, Repulsion, and The Ninth Gate",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which spaghetti westerns did Sergio Leone direct?",
+   "expected": "A Fistful of Dollars, For a Few Dollars More, Once Upon a Time in the West, and The Good, the Bad and the Ugly",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Who directed The Dunwich Horror?",
+   "expected": "Daniel Haller",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Who directed The King of Comedy?",
+   "expected": "Martin Scorsese",
+   "category": "round2/genre"
+  },
+  {
+   "q": "Who directed Western Union?",
+   "expected": "Darryl F. Zanuck, Otto Brower, Harry Joe Brown, and Fritz Lang",
+   "category": "round2/genre"
+  },
+  {
+   "q": "How many films directed by Danny Boyle are other than drama films?",
+   "expected": "4",
+   "category": "round2/negation"
+  },
+  {
+   "q": "How many films directed by Terence Fisher except horror films?",
+   "expected": "2",
+   "category": "round2/negation"
+  },
+  {
+   "q": "How many films directed by Werner Herzog aren't from Germany?",
+   "expected": "3",
+   "category": "round2/negation"
+  },
+  {
+   "q": "How many films starring Jackie Chan were not directed by Jackie Chan?",
+   "expected": "19",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films directed by Ang Lee are not from the United States?",
+   "expected": "0",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films directed by Danny Boyle are not from the United Kingdom?",
+   "expected": "1",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films directed by Jon Favreau aren't science fiction films?",
+   "expected": "5",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films directed by Paul W. S. Anderson are without the genre action film?",
+   "expected": "2",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films starring Mel Brooks weren't directed by Mel Brooks?",
+   "expected": "5",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Barry Sonnenfeld except comedy movies?",
+   "expected": "Men in Black 3 Part 2 and For Love or Money",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Danny Boyle aren't dramas?",
+   "expected": "Sunshine, 28 Days Later, A Life Less Ordinary, and Shallow Grave",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Danny Boyle except those from the United States?",
+   "expected": "28 Days Later, Slumdog Millionaire, Trainspotting, T2 Trainspotting, and Shallow Grave",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Danny Boyle weren't made in the United States?",
+   "expected": "28 Days Later, Slumdog Millionaire, Trainspotting, T2 Trainspotting, and Shallow Grave",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Harold Ramis are not romantic comedies?",
+   "expected": "The Ice Harvest, Caddyshack, Club Paradise, National Lampoon's Vacation, Multiplicity, Analyze This, and Analyze That",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Jackie Chan are not from Hong Kong?",
+   "expected": "The Protector",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Jon Favreau do not star Robert Downey Jr.?",
+   "expected": "The Jungle Book, Made, Zathura: A Space Adventure, Elf, The Lion King, and Cowboys & Aliens",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Kevin Smith are not comedy dramas?",
+   "expected": "Mallrats, Dogma, Zack and Miri Make a Porno, Tusk, Clerks, Red State, Jay and Silent Bob Strike Back, and Clerks II",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Richard Attenborough are not of the genre biographical film?",
+   "expected": "Magic, A Bridge Too Far, and A Chorus Line",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Terence Fisher don't belong to the horror genre?",
+   "expected": "The Hound of the Baskervilles and The Mummy",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Werner Herzog are not documentaries?",
+   "expected": "Aguirre, the Wrath of God, Fitzcarraldo, The Enigma of Kaspar Hauser, Signs of Life, Bad Lieutenant: Port of Call New Orleans, and Nosferatu the Vampyre",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films starring Harold Ramis were not directed by Harold Ramis?",
+   "expected": "Ghostbusters II, Walk Hard: The Dewey Cox Story, High Fidelity, As Good as It Gets, Airheads, Knocked Up, Ghostbusters, and Stripes",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films starring Kevin Smith are not directed by Kevin Smith?",
+   "expected": "Live Free or Die Hard, Desperate Remedies, and The Disaster Artist",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Harold Ramis without Bill Murray?",
+   "expected": "The Ice Harvest, Bedazzled, Club Paradise, National Lampoon's Vacation, Multiplicity, Analyze This, and Analyze That",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Jackie Chan are not martial arts films?",
+   "expected": "Dragon Lord 2",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Jon Favreau are not action films and not adventure films?",
+   "expected": "Made, Elf, and Chef",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Jon Favreau weren't action films?",
+   "expected": "Made, Elf, The Lion King, and Chef",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Martin Campbell are without the genre thriller film?",
+   "expected": "The Mask of Zorro, GoldenEye, and Green Lantern",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Paul W. S. Anderson are other than science fiction movies?",
+   "expected": "The Three Musketeers and Mortal Kombat",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Richard Attenborough are not from the United Kingdom?",
+   "expected": "Magic and A Chorus Line",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Steve Miner are not horror?",
+   "expected": "My Father the Hero, Forever Young, and Soul Man",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Werner Herzog aren't from Germany?",
+   "expected": "Grizzly Man, Encounters at the End of the World, and Bad Lieutenant: Port of Call New Orleans",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films starring Mel Brooks were not directed by Mel Brooks?",
+   "expected": "The Muppet Movie, The Producers, Look Who's Talking Too, The Silence of the Hams, and To Be or Not to Be",
+   "category": "round2/negation"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the countries of origin of 'Lemming'?",
+   "expected": "France",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the countries of origin of 'The Revenant'?",
+   "expected": "United States",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the countries of origin of 'Transylvania 6-5000'?",
+   "expected": "United States and Yugoslavia",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the countries of origin of Bram Stoker's Dracula?",
+   "expected": "United States and United Kingdom",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the countries of origin of I Was a Teenage Frankenstein?",
+   "expected": "United States",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What are the countries of origin of Tomorrow, When the War Began?",
+   "expected": "Australia",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When did the movie 'Basket Case 2' come out?",
+   "expected": "1990-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When did the movie 'Soul Food' come out?",
+   "expected": "1997-08-24",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When did the movie 'The Blues Brothers' come out?",
+   "expected": "1980-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When did the movie Flash Gordon Conquers the Universe come out?",
+   "expected": "1940-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When did the movie The Man Who Shot Liberty Valance come out?",
+   "expected": "1962-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When did the movie Visible Secret come out?",
+   "expected": "2001-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie 'Dancer in the Dark' receive?",
+   "expected": "Japan Academy Prize for Outstanding Foreign Language Film, European Film Award for Best Actress, Cannes Film Festival Award for Best Actress, European Film Award - People's Choice Award for Best Director, Goya Award for Best European Film, European Film Award for Best Film, Robert Award for Best Production Design, Independent Spirit Award for Best Foreign Film, Palme d'Or, and Jameson People's Choice Award for Best Actress",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie 'Dry Summer' receive?",
+   "expected": "Golden Bear",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie 'Indochine' receive?",
+   "expected": "César Award for Best Sound, César Award for Best Production Design, César Award for Best Cinematography, Goya Award for Best European Film, National Board of Review Award for Best Foreign Language Film, Academy Award for Best International Feature Film, César Award for Best Supporting Actress, César Award for Best Actress, and Golden Globe Award for Best Non-English Language Film",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie 'Justino' receive?",
+   "expected": "Sitges Film Festival Best Feature-Length Film award, Goya Award for Best New Actor, and Goya Award for Best New Director",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie Behind the Haystacks receive?",
+   "expected": "Iris Award for Best Feature Film, Q114796785, Q114796878, Q114796842, Q114796858, Iris Award for Best Director, Q114796853, Q114796824, IFFI Best Debut Director Award, Q114796819, and Q114796861",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie Bolero receive?",
+   "expected": "Golden Raspberry Award for Worst Actress, Golden Raspberry Award for Worst Musical Score, Golden Raspberry Award for Worst Screenplay, Golden Raspberry Award for Worst Director, Golden Raspberry Award for Worst New Star, and Golden Raspberry Award for Worst Picture",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which awards did the movie The Man Who Never Was receive?",
+   "expected": "BAFTA Award for Best British Screenplay",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the composer of 'All the Way'?",
+   "expected": "Enrique Quezadas",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the composer of 'Ford v Ferrari'?",
+   "expected": "Marco Beltrami",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the composer of 'Truman'?",
+   "expected": "Nico Cota and Tite Solor",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the composer of Nobody Will Speak of Us When We're Dead?",
+   "expected": "Bernardo Bonezzi",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the composer of South of 8?",
+   "expected": "Mother Mary Mood and Tony Olmos",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the composer of Trio?",
+   "expected": "John D. H. Greenwood",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote the screenplay for 'Deep Throat'?",
+   "expected": "Gerard Damiano",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote the screenplay for 'Operation Red Sea'?",
+   "expected": "Chen Zhuzhu, Eric Lin, Feng Ji, and Dante Lam",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote the screenplay for 'The Lacemaker'?",
+   "expected": "Claude Goretta",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote the screenplay for Bombshell?",
+   "expected": "Charles Randolph",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote the screenplay for Tere Naam?",
+   "expected": "Bala and Jainendra K. Jain",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote the screenplay for When Time Ran Out?",
+   "expected": "Stirling Silliphant and Carl Foreman",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "What are the countries of origin of 'A Sunday in the Country 2'?",
+   "expected": "France",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "What are the countries of origin of 'Much Loved'?",
+   "expected": "Morocco and France",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "What are the countries of origin of 'Speak Easily'?",
+   "expected": "United States",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "What are the countries of origin of 'Wild Orchid II: Two Shades of Blue'?",
+   "expected": "United States",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "What are the countries of origin of Between Heaven and Hell?",
+   "expected": "United States",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "When did the movie 'Shinjuku Triad Society' come out?",
+   "expected": "1995-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "When did the movie 'The Dumbfounded King' come out?",
+   "expected": "1991-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "When did the movie 'The Great Adventure' come out?",
+   "expected": "1953-09-29",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "When did the movie 'The Night of the Shooting Stars' come out?",
+   "expected": "1982-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "When did the movie Alien Terror come out?",
+   "expected": "1980-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "When did the movie My Father's Glory come out?",
+   "expected": "1990-01-01",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Which awards did the movie 'Alanis' receive?",
+   "expected": "Silver Shell for Best Director, Silver Condor Award for Best Actress, Premios Sur Award for Best Actress, and Silver Shell for Best Actress",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Which awards did the movie 'Good Morning, Vietnam' receive?",
+   "expected": "Golden Globe Award for Best Actor – Motion Picture Musical or Comedy",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Which awards did the movie 'Joker' receive?",
+   "expected": "Academy Award for Best Original Score, Robert Award for Best English Language Film, and Academy Award for Best Actor",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Which awards did the movie 'Who's Stopping Us' receive?",
+   "expected": "Goya Award for Best Documentary Film, Q110929254, Q110916730, and Silver Shell for Best Supporting Performance",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Which awards did the movie In the Region of Ice receive?",
+   "expected": "Academy Award for Best Live Action Short Film",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Which awards did the movie Maixabel receive?",
+   "expected": "Premio Feroz for Best Drama, Q110929386, Q110929202, and Q124611450",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who is the composer of 'Creepshow'?",
+   "expected": "John Harrison",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who is the composer of 'Jonah Who Lived in the Whale'?",
+   "expected": "Ennio Morricone",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who is the composer of 'The Girl of Your Dreams'?",
+   "expected": "Antoine Duhamel",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who is the composer of 'Uncommon Valor'?",
+   "expected": "Eric Clapton and James Horner",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who is the composer of Harley Davidson and the Marlboro Man?",
+   "expected": "Basil Poledouris",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who is the composer of Martial Arts of Shaolin?",
+   "expected": "Romeo Diaz and James Wong",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who wrote the screenplay for 'Day Watch'?",
+   "expected": "Vladimir Vasilyev, Sergey Lukyanenko, and Timur Bekmambetov",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who wrote the screenplay for 'Double Face'?",
+   "expected": "Paul Hengge and Riccardo Freda",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who wrote the screenplay for 'G Men'?",
+   "expected": "Seton I. Miller",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who wrote the screenplay for 'The Dog Who Stopped the War'?",
+   "expected": "Danyèle Patenaude, André Melançon, and Roger Cantin",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who wrote the screenplay for At Play in the Fields of the Lord?",
+   "expected": "Jean-Claude Carrière, Héctor Babenco, and Vincent Patrick",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Who wrote the screenplay for The Frighteners?",
+   "expected": "Peter Jackson and Fran Walsh",
+   "category": "round2/official-style"
+  },
+  {
+   "q": "Could you please tell me the genre of Parasite?",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Could you please tell me when Casablanca was released?",
+   "expected": "1942-11-26",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Could you please tell me who directed All of Us Strangers?",
+   "expected": "Andrew Haigh",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Could you please tell me who produced Parasite?",
+   "expected": "Bong Joon-ho and Kwak Sin-ae",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Could you please tell me who starred in Curse of the Golden Flower?",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Give me the name of Casablanca's director.",
+   "expected": "Michael Curtiz",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Give me the screenwriters of Parasite.",
+   "expected": "Bong Joon-ho and Han Jin-won",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "In which country was Parasite produced?",
+   "expected": "South Korea",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "In which language was Parasite filmed?",
+   "expected": "Korean",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Name the country Parasite comes from.",
+   "expected": "South Korea",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Parasite originates from which country?",
+   "expected": "South Korea",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: All of Us Strangers is directed by whom.",
+   "expected": "Andrew Haigh",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Casablanca was directed by whom?",
+   "expected": "Michael Curtiz",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Casablanca's music was composed by whom?",
+   "expected": "Max Steiner",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Could you please tell me the country of origin of Parasite?",
+   "expected": "South Korea",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Could you please tell me the original language of Parasite?",
+   "expected": "Korean",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Could you please tell me who directed Casablanca?",
+   "expected": "Michael Curtiz",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Could you please tell me who is the composer of Casablanca?",
+   "expected": "Max Steiner",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Could you please tell me who wrote the screenplay for Parasite?",
+   "expected": "Bong Joon-ho and Han Jin-won",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Give me Casablanca's release date.",
+   "expected": "1942-11-26",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: List the genres of Parasite.",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Name the actors in Curse of the Golden Flower.",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Name the producers of Parasite.",
+   "expected": "Bong Joon-ho and Kwak Sin-ae",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: On what date was Casablanca released?",
+   "expected": "1942-11-26",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Parasite is classified as which genres.",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Parasite was produced by whom.",
+   "expected": "Bong Joon-ho and Kwak Sin-ae",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Tell me who directed All of Us Strangers.",
+   "expected": "Andrew Haigh",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What genres does Parasite belong to?",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the publication date of Casablanca.",
+   "expected": "1942-11-26",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What language do they speak in Parasite?",
+   "expected": "Korean",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Where is Parasite from?",
+   "expected": "South Korea",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which actors appeared in Curse of the Golden Flower?",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the director behind All of Us Strangers?",
+   "expected": "Andrew Haigh",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who was cast in Curse of the Golden Flower.",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who were the producers of Parasite?",
+   "expected": "Bong Joon-ho and Kwak Sin-ae",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who wrote Parasite's script?",
+   "expected": "Bong Joon-ho and Han Jin-won",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Tell me the language of Parasite.",
+   "expected": "Korean",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Tell me who composed the score of Casablanca.",
+   "expected": "Max Steiner",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "The screenplay of Parasite was written by whom.",
+   "expected": "Bong Joon-ho and Han Jin-won",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "What kind of movie is Parasite?",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "When did Casablanca hit theaters?",
+   "expected": "1942-11-26",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Which language is spoken in Parasite.",
+   "expected": "Korean",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Who composed Casablanca's soundtrack?",
+   "expected": "Max Steiner",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Who is credited with writing the screenplay of Parasite?",
+   "expected": "Bong Joon-ho and Han Jin-won",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Who was the director of Casablanca?",
+   "expected": "Michael Curtiz",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Who wrote the music for Casablanca.",
+   "expected": "Max Steiner",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Who's in the cast of Curse of the Golden Flower?",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "who made all of us strangers?",
+   "expected": "Andrew Haigh",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What genre is Casablnaca?",
+   "expected": "flashback film, romance film, drama film, war film, and film noir",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What genre is Cast a Giant Shadow?",
+   "expected": "drama film and war film",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the IMDb ID of Casablanca?",
+   "expected": "tt0034583",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the country of origin of Børning?",
+   "expected": "Norway",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the original language of Uncle Boonmee Who Can Recall His Past Lives?",
+   "expected": "Thai and Isan",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When was Cafe de Flore released?",
+   "expected": "2011-01-01",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When was Crash released?",
+   "expected": "2004-09-10",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: When was Tne Godfather released?",
+   "expected": "1972-03-15",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed \"Dune\"?",
+   "expected": "Denis Villeneuve",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed \"Star Wars: Episode IV – A New Hope\"?",
+   "expected": "George Lucas",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed 1%?",
+   "expected": "Stephen McCallum",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed 12:01?",
+   "expected": "Jack Sholder",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Alcarràs?",
+   "expected": "Carla Simón",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Dune?",
+   "expected": "Denis Villeneuve",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Friday the 13th Part VII: The New Blood?",
+   "expected": "John Carl Buechler",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Inecption?",
+   "expected": "Christopher Nolan",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Kingsman: The Secret Service?",
+   "expected": "Matthew Vaughn",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Lone Star?",
+   "expected": "John Sayles",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Look Who's Talking Too?",
+   "expected": "Amy Heckerling",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Star Trek: The Motion Picture?",
+   "expected": "Robert Wise",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed The Man Who Knew Too Much?",
+   "expected": "Alfred Hitchcock",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who is the director of What Women Want?",
+   "expected": "Nancy Meyers",
+   "category": "round2/titles"
+  },
+  {
+   "q": "What is the IMDb ID of The Lost World: Jurassic Park?",
+   "expected": "tt0119567",
+   "category": "round2/titles"
+  },
+  {
+   "q": "What language is Amour in?",
+   "expected": "French",
+   "category": "round2/titles"
+  },
+  {
+   "q": "When was Café de Flore released?",
+   "expected": "2011-01-01",
+   "category": "round2/titles"
+  },
+  {
+   "q": "When was Star Trek VI: The Undiscovered Country released?",
+   "expected": "1991-01-01",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed 'Parasite'?",
+   "expected": "Bong Joon-ho",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed 10?",
+   "expected": "Blake Edwards",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Cast Away?",
+   "expected": "Robert Zemeckis",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Interstelar?",
+   "expected": "Christopher Nolan",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed La séparation?",
+   "expected": "Christian Vincent",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Salò, or the 120 Days of Sodom?",
+   "expected": "Pier Paolo Pasolini",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Solaris?",
+   "expected": "Andrei Tarkovsky",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Star Trek?",
+   "expected": "J. J. Abrams",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Star Wars: Episode V – The Empire Strikes Back?",
+   "expected": "Irvin Kershner",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Strangers When We Meet?",
+   "expected": "Richard Quine",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed The Shawshank Redemtion?",
+   "expected": "Frank Darabont",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Vertigoo?",
+   "expected": "Alfred Hitchcock",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Who Am I?",
+   "expected": "Jackie Chan and Benny Chan",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed alcarras?",
+   "expected": "Carla Simón",
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who wrote Who's Afraid of Virginia Woolf?",
+   "expected": "Ernest Lehman",
+   "category": "round2/titles"
+  },
+  {
    "q": "Name the cast of Curse of the Golden Flower",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "wording/cast"
+  },
+  {
+   "q": "Which actors are featured in Curse of the Golden Flower?",
    "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
    "category": "wording/cast"
   },
@@ -1067,6 +2307,11 @@
   },
   {
    "q": "Who starred in Curse of the Golden Flower?",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "wording/cast"
+  },
+  {
+   "q": "who's in curse of the golden flower",
    "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
    "category": "wording/cast"
   },
@@ -1096,6 +2341,11 @@
    "category": "wording/composer"
   },
   {
+   "q": "In which country was Parasite made?",
+   "expected": "South Korea",
+   "category": "wording/country"
+  },
+  {
    "q": "Name the country of origin of Parasite",
    "expected": "South Korea",
    "category": "wording/country"
@@ -1107,6 +2357,11 @@
   },
   {
    "q": "Which country is Parasite from?",
+   "expected": "South Korea",
+   "category": "wording/country"
+  },
+  {
+   "q": "where's parasite from",
    "expected": "South Korea",
    "category": "wording/country"
   },
@@ -1191,6 +2446,11 @@
    "category": "wording/genre"
   },
   {
+   "q": "What genre is Parasite classified as?",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "wording/genre"
+  },
+  {
    "q": "What genre is Parasite.",
    "expected": "thriller film, black comedy, and comedy drama",
    "category": "wording/genre"
@@ -1204,6 +2464,11 @@
    "q": "what genre is parasite",
    "expected": "thriller film, black comedy, and comedy drama",
    "category": "wording/genre"
+  },
+  {
+   "q": "In which language was Parasite originally made?",
+   "expected": "Korean",
+   "category": "wording/language"
   },
   {
    "q": "Tell me the original language of Parasite",
@@ -1299,27 +2564,299 @@
    "category": "negation/not-directed"
   },
   {
+   "q": "How many documentary films are there?",
+   "expected_items": [
+    "361"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "How many musicals are there?",
+   "expected_items": [
+    "671"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "How many romantic comedies are there?",
+   "expected_items": [
+    "784"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Count the films directed by John Ford",
+   "expected_items": [
+    "41"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Give me the top 4 best rated musicals",
+   "expected_items": [
+    "Undrawn Ball Stick",
+    "Top Hat",
+    "Veer-Zaara",
+    "Babette's Feast"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many fantasy films did Tim Burton direct?",
+   "expected_items": [
+    "10"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films are in the genre film noir?",
+   "expected_items": [
+    "203"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many films are westerns?",
+   "expected_items": [
+    "259"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many war movies are there?",
+   "expected_items": [
+    "600"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What are the 5 lowest rated war films?",
+   "expected_items": [
+    "The Highest Honor Reloaded",
+    "Che!",
+    "Revolution",
+    "Iron Eagle",
+    "Fear and Desire"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the lowest rated documentary?",
+   "expected_items": [
+    "The Eternal Jew"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "What is the oldest western film?",
+   "expected_items": [
+    "Hell's Hinges"
+   ],
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "How many documentaries are there?",
+   "expected_items": [
+    "361"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "How many films are musicals?",
+   "expected_items": [
+    "671"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many animated films are there?",
+   "expected_items": [
+    "25"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many biographical films are there?",
+   "expected_items": [
+    "681"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: How many westerns are there?",
+   "expected_items": [
+    "259"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: What is the highest rated animated film?",
+   "expected_items": [
+    "Hey Arnold!: The Movie"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which comedy horror films did Wes Craven direct?",
+   "expected_items": [
+    "Scream 2",
+    "Scream 4",
+    "Shocker",
+    "The People Under the Stairs",
+    "Vampire in Brooklyn"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films are anime films?",
+   "expected_items": [
+    "Dragon Ball Super: Super Hero"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which films directed by Mel Brooks are without comedy?",
+   "expected_items": [
+    "Dracula: Dead and Loving It",
+    "High Anxiety",
+    "Life Stinks",
+    "Young Frankenstein"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which horor films did John Carpenter direct?",
+   "expected_items": [
+    "Christine",
+    "Halloween",
+    "In the Mouth of Madness",
+    "Memoirs of an Invisible Man",
+    "Prince of Darkness",
+    "The Fog",
+    "The Thing",
+    "They Live",
+    "Village of the Damned"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which science fiction films did John Carpenter direct?",
+   "expected_items": [
+    "Dark Star",
+    "Escape from L.A.",
+    "Escape from New York",
+    "Memoirs of an Invisible Man",
+    "Starman",
+    "The Thing",
+    "They Live",
+    "Village of the Damned"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films are anti-war films?",
+   "expected_items": [
+    "Caterpillar",
+    "Paths of Glory",
+    "Schindler's List",
+    "Slaughterhouse-Five",
+    "Stalingrad",
+    "The Deer Hunter",
+    "The Great Dictator",
+    "They Shall Not Grow Old"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films did Mel Brooks direct that are parodies?",
+   "expected_items": [
+    "Blazing Saddles",
+    "Dracula: Dead and Loving It",
+    "High Anxiety",
+    "Robin Hood: Men in Tights",
+    "Spaceballs",
+    "Young Frankenstein"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "Which films did Wes Anderson direct that are not comedy dramas?",
+   "expected_items": [
+    "Bottle Rocket",
+    "The Darjeeling Limited",
+    "The Grand Budapest Hotel",
+    "The Life Aquatic with Steve Zissou",
+    "The Life Aquatic with Steve Zissou Vol. 2"
+   ],
+   "category": "round2/genre"
+  },
+  {
+   "q": "How many films directed by Mel Brooks are not comedies?",
+   "expected_items": [
+    "4"
+   ],
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Mel Brooks are not comedies?",
+   "expected_items": [
+    "Dracula: Dead and Loving It",
+    "High Anxiety",
+    "Life Stinks",
+    "Young Frankenstein"
+   ],
+   "category": "round2/negation"
+  },
+  {
+   "q": "Which films directed by Mel Brooks except those starring Gene Wilder?",
+   "expected_items": [
+    "Dracula: Dead and Loving It",
+    "High Anxiety",
+    "History of the World, Part I",
+    "Life Stinks",
+    "Robin Hood: Men in Tights",
+    "Spaceballs"
+   ],
+   "category": "round2/negation"
+  },
+  {
+   "q": "Who produced Parasite, anyone know?",
+   "expected_items": [
+    "Bong Joon-ho",
+    "Kwak Sin-ae"
+   ],
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "yo who's the director of casablanca?",
+   "expected_items": [
+    "Michael Curtiz"
+   ],
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Pscyho?",
+   "expected_items": [
+    "Gus Van Sant"
+   ],
+   "category": "round2/titles"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Who directed Star!?",
+   "expected_items": [
+    "Robert Wise"
+   ],
+   "category": "round2/titles"
+  },
+  {
+   "q": "Who directed Country?",
+   "expected_items": [
+    "Richard Pearce"
+   ],
+   "category": "round2/titles"
+  },
+  {
    "q": "Hey, quick question: who is in the cast of Curse of the Golden Flower?",
-   "expected_items": [
-    "Chow Yun-fat",
-    "Gong Li",
-    "Jay Chou",
-    "Liu Ye"
-   ],
-   "category": "wording/cast"
-  },
-  {
-   "q": "Which actors are featured in Curse of the Golden Flower?",
-   "expected_items": [
-    "Chow Yun-fat",
-    "Gong Li",
-    "Jay Chou",
-    "Liu Ye"
-   ],
-   "category": "wording/cast"
-  },
-  {
-   "q": "who's in curse of the golden flower",
    "expected_items": [
     "Chow Yun-fat",
     "Gong Li",
@@ -1337,20 +2874,6 @@
   },
   {
    "q": "Hey, quick question: which country is Parasite from?",
-   "expected_items": [
-    "South Korea"
-   ],
-   "category": "wording/country"
-  },
-  {
-   "q": "In which country was Parasite made?",
-   "expected_items": [
-    "South Korea"
-   ],
-   "category": "wording/country"
-  },
-  {
-   "q": "where's parasite from",
    "expected_items": [
     "South Korea"
    ],
@@ -1387,23 +2910,7 @@
    "category": "wording/genre"
   },
   {
-   "q": "What genre is Parasite classified as?",
-   "expected_items": [
-    "black comedy",
-    "comedy drama",
-    "thriller film"
-   ],
-   "category": "wording/genre"
-  },
-  {
    "q": "Hey, quick question: what is the original language of Parasite?",
-   "expected_items": [
-    "Korean"
-   ],
-   "category": "wording/language"
-  },
-  {
-   "q": "In which language was Parasite originally made?",
    "expected_items": [
     "Korean"
    ],
