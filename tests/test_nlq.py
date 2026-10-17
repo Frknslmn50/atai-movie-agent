@@ -49,6 +49,14 @@ def engine() -> NlqEngine:
         ("Q6", "Drama", "Q12", "2001-03-04", "Q23"),
         ("Q7", "Docu", "Q12", "2002-01-01", "Q24"),
         ("Q8", "Mock", "Q12", "2003-01-01", "Q25"),
+        # A film titled "Western" and a film of the Western genre.
+        ("Q9", "Western", "Q12", "2004-01-01", "Q23"),
+        ("Q90", "Rio", "Q12", "2004-06-01", "Q26"),
+        # Two genre entities for "romantic comedy": the plain label is used by
+        # more films than the "... film" label and must win for bare words.
+        ("Q91", "Rom A", "Q13", "2005-01-01", "Q27"),
+        ("Q92", "Rom B", "Q13", "2006-01-01", "Q27"),
+        ("Q93", "Rom C", "Q13", "2007-01-01", "Q28"),
     ]:
         _label(g, _e(qid), title)
         _add(g, _e(qid), _p("P31"), film)
@@ -64,6 +72,10 @@ def engine() -> NlqEngine:
     _label(g, _e("Q23"), "drama film")
     _label(g, _e("Q24"), "documentary film")
     _label(g, _e("Q25"), "mockumentary")
+    _label(g, _e("Q26"), "Western film")
+    _label(g, _e("Q27"), "romantic comedy")
+    _label(g, _e("Q28"), "romantic comedy film")
+    _label(g, _e("Q13"), "Nora Ephron")
     _label(g, _e("Q58"), "Wrote")  # a decoy label must not confuse cue matching
     _add(g, _e("Q1"), _p("P58"), _e("Q10"))
     _add(g, _e("Q10"), _p("P27"), _e("Q30"))
@@ -199,6 +211,21 @@ def test_exact_genre_label_is_not_fuzzy_matched(engine):
 
 def test_film_titled_like_a_genre_stays_a_title(engine):
     assert answer(engine, "Who directed Drama?") == "George Lucas"
+    assert answer(engine, "Who directed Western?") == "George Lucas"
+
+
+def test_capitalised_genre_word_before_films_is_a_genre_not_a_title(engine):
+    """There is a film called "Western", but "Western films" is the genre."""
+    assert answer(engine, "Which Western films did George Lucas direct?") == "Rio"
+    assert answer(engine, "How many Western films did George Lucas direct?") == "1"
+
+
+def test_most_used_genre_entity_wins_for_a_shared_phrase(engine):
+    # "romantic comedy" (2 films) beats the rarely used "romantic comedy film" (1).
+    assert answer(engine, "How many romantic comedies are there?") == "2"
+    assert _items(answer(engine, "Which films are romantic comedies?")) == {"Rom A", "Rom B"}
+    # The exact "<x> film" label still means exactly that entity.
+    assert answer(engine, "Which films are romantic comedy films?") == "Rom C"
 
 
 PREFIXES = [

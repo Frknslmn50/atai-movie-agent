@@ -41,6 +41,7 @@ _YES_NO_STARTERS = frozenset(
 )
 _SMALL_WORDS = frozenset("of the and in a an on at for to de la le vs and".split())
 _QUESTION_WORDS = frozenset("who whom whose what which when where how why".split())
+_GENRE_NOUNS = frozenset("film films movie movies genre".split())
 
 _QUOTE_RE = re.compile(r"[\"“”]([^\"“”]+)[\"“”]|(?<!\w)['‘]([^'‘’]+)['’](?!\w)")
 _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
@@ -94,11 +95,13 @@ def _mask(
                     i = j
                     replaced = True
                     break
+        next_word = tokens[i + 1].strip(_EDGE_PUNCT).lower() if i + 1 < len(tokens) else ""
         if (
             not replaced
             and i > 0
             and first[:1].isupper()
             and (first.lower() in FILLERS or first.lower() in reserved)
+            and next_word not in _GENRE_NOUNS  # "Western films": a genre, not the title
             and _is_film(index, graph, first)
         ):
             # Filler-like title in mid-sentence ("Who directed Her?").

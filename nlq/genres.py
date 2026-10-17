@@ -38,6 +38,17 @@ _PRIORITY_DERIVED = 3
 _PRIORITY_OTHER_LABEL = 2
 
 
+def _rank(priority: int, uses: int) -> tuple[bool, int]:
+    """Which entity wins when several genres share the same words.
+
+    An exact "<x> film" label always wins ("comedy films"). Otherwise the
+    genre used by the most films wins: "romantic comedy" (811 films) must
+    beat a rarely used "romantic comedy film", while "comedy" still means
+    `comedy film` (2423 films) over the small plain `comedy` entity (158).
+    """
+    return (priority == _PRIORITY_FILM_LABEL, uses)
+
+
 def _plural(word: str) -> str:
     if word.endswith("y") and len(word) > 2 and word[-2] not in "aeiou":
         return word[:-1] + "ies"
@@ -67,7 +78,7 @@ class GenreIndex:
         if len(surface) < 3 or surface.isdigit():
             return
         current = self._entities.get(surface)
-        if current is None or (priority, uses) > current[:2]:
+        if current is None or _rank(priority, uses) > _rank(*current[:2]):
             self._entities[surface] = (priority, uses, entity)
 
     def _build(self, graph: Graph) -> None:
