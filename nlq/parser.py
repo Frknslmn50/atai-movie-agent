@@ -66,11 +66,13 @@ def _mask(
     index: EntityIndex,
     graph: Graph,
     reserved: frozenset[str] = frozenset(),
+    any_case: bool = False,
 ) -> tuple[str, dict[str, str]]:
     """Replace quoted strings and exact-match capitalised titles by placeholders.
 
     `reserved` are bare genre words: a capitalised film title equal to one
     ("Who directed Drama?") stays a title instead of becoming a genre.
+    With `any_case`, lowercase titles ("the producers") are protected too.
     """
     protected: dict[str, str] = {}
 
@@ -87,12 +89,12 @@ def _mask(
         replaced = False
         first = tokens[i].strip(_EDGE_PUNCT)
         starts_title = (
-            first[:1].isupper() or first[:1].isdigit()
+            any_case or first[:1].isupper() or first[:1].isdigit()
         ) and first.lower() not in _QUESTION_WORDS
         if starts_title:
             for j in range(min(len(tokens), i + 8), i + 1, -1):
                 span = [t.strip(_EDGE_PUNCT) for t in tokens[i:j]]
-                inner_ok = all(
+                inner_ok = any_case or all(
                     w[:1].isupper() or w[:1].isdigit() or w.lower() in _SMALL_WORDS
                     for w in span
                 )
@@ -409,12 +411,15 @@ def _negates_year(items: list[tuple]) -> bool:
 
 
 def parse_question(
-    question: str, graph: Graph, index: EntityIndex, lexicon: Lexicon
+    question: str, graph: Graph, index: EntityIndex, lexicon: Lexicon, any_case: bool = False
 ) -> Intent | None:
-    """Parse `question` into an intent, or None if it can't be understood."""
+    """Parse `question` into an intent, or None if it can't be understood.
+
+    `any_case` also treats lowercase titles as titles (see `_mask`).
+    """
     if not any(c.islower() for c in question):
         question = question.lower()
-    masked, protected = _mask(question, index, graph, lexicon.genre_words)
+    masked, protected = _mask(question, index, graph, lexicon.genre_words, any_case)
     low = masked.lower()
     spans = lexicon.scan(low)
 
