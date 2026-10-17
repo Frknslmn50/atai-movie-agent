@@ -35,6 +35,7 @@ FILLERS = frozenset(
     receive receives received receiving
     belong belongs belonging genre genres
     feature features originally
+    both total overall altogether official money
     """.split()
 )
 _YES_NO_STARTERS = frozenset(
@@ -194,6 +195,19 @@ def extract_mention(
     return " ".join(tokens[start:end])
 
 
+def _split_names(segment: str, index: EntityIndex, protected: dict[str, str]) -> list[str]:
+    """"Christian Bale and Michael Caine": one part per name, but only when
+    each part names an entity exactly and the whole is no title ("Bonnie and Clyde")."""
+    parts = re.split(r"\s+(?:and|&)\s+", segment)
+    if len(parts) < 2:
+        return [segment]
+    whole = extract_mention(segment, index, protected)
+    if whole and index.has_exact(whole):
+        return [segment]
+    mentions = [extract_mention(part, index, protected) for part in parts]
+    return parts if all(m and index.has_exact(m) for m in mentions) else [segment]
+
+
 def _link(
     surface: str, index: EntityIndex, graph: Graph, hints: set[URIRef]
 ) -> URIRef | None:
@@ -224,9 +238,10 @@ def _build_groups(
     tokens: list[tuple] = []
     for item in items:
         if item[0] == "S":
-            mention = extract_mention(item[1], index, protected)
-            if mention:
-                tokens.append(("S", mention))
+            for part in _split_names(item[1], index, protected):
+                mention = extract_mention(part, index, protected)
+                if mention:
+                    tokens.append(("S", mention))
         else:
             if item[0] == "C" and tokens and tokens[-1] == item:
                 continue  # "wrote the screenplay": one relation, two cue words

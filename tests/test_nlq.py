@@ -558,8 +558,15 @@ def fix_engine() -> NlqEngine:
         _add(g, _e(qid), _p("P577"), Literal(date, datatype=XSD.date))
     _add(g, _e("Q1"), _p("P58"), _e("Q10"))
     _add(g, _e("Q1"), _p("P161"), _e("Q14"))
-    _label(g, _e("Q10"), "Christopher Nolan")
-    _label(g, _e("Q14"), "Actor One")
+    for qid in ("Q1", "Q2"):
+        _add(g, _e(qid), _p("P161"), _e("Q15"))
+    for qid, rating in [("Q1", "8.8"), ("Q2", "7.8"), ("Q3", "7.5")]:
+        _add(g, _e(qid), URIRef("http://ddis.ch/atai/rating"), Literal(rating, datatype=XSD.decimal))
+    _add(g, _e("Q1"), _p("P1657"), _e("Q50"))
+    _add(g, _e("Q1"), _p("P272"), _e("Q51"))
+    for qid, label in [("Q10", "Christopher Nolan"), ("Q14", "Actor One"), ("Q15", "Actor Two"),
+                       ("Q50", "PG-13"), ("Q51", "Syncopy")]:
+        _label(g, _e(qid), label)
     _label(g, _e("Q19"), "Christopher Olsen")  # as close to "Christopher Nolen" as Nolan
     _add(g, _e("Q4"), _p("P161"), _e("Q19"))
     _label(g, _e("Q99"), "The Director")  # would look like a title in ALL CAPS
@@ -586,6 +593,16 @@ def fix_engine() -> NlqEngine:
         ("Who directed Dunkrik?", {"Christopher Nolan"}),
         ("Who directed Lucass List?", {"George Lucas"}),
         ("WHO IS THE DIRECTOR OF INCEPTION?", {"Christopher Nolan"}),
+        # Phrasings of the course's own examples.
+        ("What is the MPAA film rating of Inception?", {"PG-13"}),
+        ("Which company produced Inception?", {"Syncopy"}),
+        ("Which movie has the highest user rating?", {"Inception"}),
+        ("What is the highest rated movie of 2017?", {"Dunkirk"}),
+        ("Which Christopher Nolan film is rated highest?", {"Inception"}),
+        ("Which film did Christopher Nolan direct last?", {"Dunkirk"}),
+        ("How many films did Christopher Nolan direct in total?", {"3"}),
+        # Two names joined by "and" are two constraints.
+        ("Which films star both Actor One and Actor Two?", {"Inception"}),
     ],
 )
 def test_general_question_fixes(fix_engine, question, expected):
