@@ -137,13 +137,22 @@ _NEG_RE = re.compile(
     r"|\bother than\b|\bnever\b"
 )
 _COUNT_RE = re.compile(r"\bhow many\b|\bnumber of\b|\bcount\b")
-_YEAR_RE = re.compile(
-    r"\b(after|since|before|prior to|until|in|from|during)\s+(?:the year\s+)?(\d{4})\b"
+_YEAR_RANGE_RE = re.compile(
+    r"\b(?:between|from)\s+(?:the\s+year\s+)?(\d{4})\s+(?:and|to|until|through|-)\s+(\d{4})\b"
 )
-_DECADE_RE = re.compile(r"(?:in |from )?(?:the )?(\d{3})0'?s")
+_YEAR_ONWARD_RE = re.compile(r"\b(?:from|since|after)\s+(\d{4})\s+on(?:wards?)?\b")
+_YEAR_RE = re.compile(
+    r"\b(after|since|before|prior to|until|through|up to|by|in|from|during)"
+    r"\s+(?:the\s+year\s+)?(\d{4})\b"
+)
+# "the 1950s", "in 1950's", "the 90s": two-digit decades only for 30s-90s.
+_DECADE_RE = re.compile(
+    r"\b(?:(?:in|from|of|during)\s+)?(?:the\s+)?(?:(\d{3})0|(?<!\d)'?([3-9])0)'?s\b"
+)
 _YEAR_OPS = {
     "after": ">", "since": ">=", "before": "<", "prior to": "<",
-    "until": "<", "in": "=", "from": "=", "during": "=",
+    "until": "<=", "through": "<=", "up to": "<=", "by": "<=",
+    "in": "=", "from": "=", "during": "=",
 }
 
 # Property labels too generic to be useful as free-standing cues.
@@ -183,7 +192,10 @@ class Lexicon:
             (re.compile(r"(?<!\w)(?:" + rx + r")(?!\w)"), prop, direction)
             for rx, prop, direction in _SORT_CUES
         ]
-        self._label_cues = self._build_label_cues(graph) if graph is not None else None
+        label_cues = self._build_label_cues(graph) if graph is not None else None
+        # No property labels at all (e.g. a tiny graph): an empty pattern would
+        # match empty text everywhere, so there are no label cues then.
+        self._label_cues = label_cues if label_cues and label_cues[1] else None
         self._genres = GenreIndex(graph) if graph is not None else None
 
     @property
@@ -216,11 +228,16 @@ class Lexicon:
             found.append(Span(m.start(), m.end(), "count", None, 0))
         for m in _NEG_RE.finditer(text):
             found.append(Span(m.start(), m.end(), "neg", None, 0))
+        for m in _YEAR_RANGE_RE.finditer(text):
+            payload = [(">=", int(m.group(1))), ("<=", int(m.group(2)))]
+            found.append(Span(m.start(), m.end(), "year", payload, 0))
+        for m in _YEAR_ONWARD_RE.finditer(text):
+            found.append(Span(m.start(), m.end(), "year", [(">=", int(m.group(1)))], 0))
         for m in _YEAR_RE.finditer(text):
             payload = [(_YEAR_OPS[m.group(1)], int(m.group(2)))]
             found.append(Span(m.start(), m.end(), "year", payload, 0))
         for m in _DECADE_RE.finditer(text):
-            start = int(m.group(1)) * 10
+            start = int(m.group(1)) * 10 if m.group(1) else 1900 + int(m.group(2)) * 10
             found.append(Span(m.start(), m.end(), "year", [(">=", start), ("<", start + 10)], 0))
         if self._genres is not None:
             for start, end, genre in self._genres.scan(text):

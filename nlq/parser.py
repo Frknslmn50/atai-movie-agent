@@ -22,7 +22,7 @@ from rdflib import Graph, URIRef
 from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
 from nlq.genres import P_GENRE
-from nlq.relations import FILM_PROPS, Lexicon, _p
+from nlq.relations import FILM_PROPS, P_DATE, Lexicon, _p
 
 FILLERS = frozenset(
     """
@@ -49,6 +49,8 @@ _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
 # Property priority for inferring what an unlabeled entity ("comedy films")
 # means as a constraint on films.
 _LINK_PROPS = [_p(n) for n in "P136 P495 P364 P57 P58 P161 P162 P86 P272 P750 P840 P915 P921".split()]
+_P_DIRECTOR = _p("P57")
+_P_CAST = _p("P161")
 
 
 def _mask(
@@ -303,12 +305,41 @@ def _link_generic(
 
 def _infer_constraint_prop(graph: Graph, entity: URIRef) -> URIRef | None:
     """For a cue-less mention ("comedy films"): which film property points at it?"""
-    best, best_count = None, 0
-    for prop in _LINK_PROPS:
-        count = sum(1 for _ in graph.subjects(prop, entity))
-        if count > best_count:
-            best, best_count = prop, count
-    return best
+    counts = {prop: sum(1 for _ in graph.subjects(prop, entity)) for prop in _LINK_PROPS}
+    directed, acted = counts[_P_DIRECTOR], counts[_P_CAST]
+    if directed or acted:
+        # A person: "Spielberg movies" means films he directed (he also
+        # produced more films than he directed), "Tom Hanks films" the ones
+        # he acted in.
+        if directed >= 3 and directed >= acted:
+            return _P_DIRECTOR
+        return _P_CAST if acted >= directed else _P_DIRECTOR
+    best = max(counts, key=counts.get)
+    return best if counts[best] else None
+
+
+_DATE_VERBS_AT_END = re.compile(
+    r"(?:\b(?:was|were|is|are|made|released|came|come|out|produced|filmed|shot|"
+    r"premiered|published)\s*)+$"
+)
+
+
+def _absorb_year_context(items: list[tuple]) -> None:
+    """Turn "released in 1999" / "were made in the 1930s" into a plain filter.
+
+    The year phrase itself becomes a release-date filter, so the words that
+    only introduce it must not become anything else: trailing date verbs
+    just before it are removed, and a release-date cue ("released",
+    "came out") directly before it is dropped instead of being paired with
+    some unrelated entity mention.
+    """
+    if not items or items[-1][0] != "S":
+        return
+    text = _DATE_VERBS_AT_END.sub("", items[-1][1].rstrip())
+    items[-1] = ("S", text)
+    only_fillers = all(t.lower() in FILLERS for t in _clean_tokens(text))
+    if only_fillers and len(items) >= 2 and items[-2] == ("C", (P_DATE,)):
+        del items[-2:]
 
 
 def parse_question(
@@ -341,6 +372,7 @@ def parse_question(
         elif span.kind == "limit":
             limit = span.payload
         elif span.kind == "year":
+            _absorb_year_context(items)
             years.extend(span.payload)
     items.append(("S", low[pos:]))
 

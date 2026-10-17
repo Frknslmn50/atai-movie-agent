@@ -228,6 +228,51 @@ def test_most_used_genre_entity_wins_for_a_shared_phrase(engine):
     assert answer(engine, "Which films are romantic comedy films?") == "Rom C"
 
 
+def test_decade_filters(engine):
+    nolan = "Which films directed by Christopher Nolan were released in the 2010s?"
+    assert _items(answer(engine, nolan)) == {"Inception", "Dunkirk"}
+    # Short decades: "the 90s" means 1990-1999.
+    assert answer(engine, "Which films did Christopher Nolan direct in the 90s?") == "Following"
+    assert answer(engine, "Which films did Christopher Nolan direct in the 1990s?") == "Following"
+
+
+def test_year_ranges_and_inclusive_bounds(engine):
+    between = "Which films did George Lucas direct between 2001 and 2003?"
+    assert _items(answer(engine, between)) == {"Drama", "Docu", "Mock"}
+    # "until 2002" includes 2002.
+    until = answer(engine, "Which films did George Lucas direct until 2002?")
+    assert _items(until) == {"Star Wars", "Drama", "Docu"}
+    onward = answer(engine, "Which films did Christopher Nolan direct from 2010 on?")
+    assert _items(onward) == {"Inception", "Dunkirk"}
+
+
+def test_release_verbs_before_a_year_are_just_a_filter(engine):
+    assert answer(engine, "Which films were released in 2017?") == "Dunkirk"
+    assert answer(engine, "Which films were made in 2017?") == "Dunkirk"
+    assert answer(engine, "Which films came out in 2017?") == "Dunkirk"
+    # A release date question about one film still works.
+    assert answer(engine, "When was Dunkirk released?") == "2017-07-21"
+
+
+def test_person_without_a_relation_word_means_director_or_cast(engine):
+    # Nolan directed 3 films: "Nolan films" means directed by.
+    reply = answer(engine, "Christopher Nolan films that are not science fiction")
+    assert _items(reply) == {"Dunkirk", "Following"}
+    assert answer(engine, "Greta Gerwig films") == "Barbie"
+
+
+def test_unlabeled_entity_is_shown_as_its_id_not_a_url():
+    g = Graph()
+    _label(g, _e("Q11424"), "film")
+    _label(g, _e("Q70"), "Haystacks")
+    _add(g, _e("Q70"), _p("P166"), _e("Q71"))  # an award entity with no label
+    _label(g, _e("Q72"), "Best Film")
+    _add(g, _e("Q70"), _p("P166"), _e("Q72"))
+    reply = answer(build_engine(g), "Which awards did the movie Haystacks receive?")
+    assert _items(reply) == {"Q71", "Best Film"}
+    assert "http" not in reply
+
+
 PREFIXES = [
     "Please answer this question with a factual approach: ",
     "Please answer this question: ",

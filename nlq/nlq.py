@@ -37,6 +37,7 @@ _INSTRUCTION_PREFIX = re.compile(
 
 _TIME_SUFFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:Z|[+-]00:00)?$")
 QUERY_TIMEOUT_SECONDS = 20.0
+WD_ENTITY_PREFIX = "http://www.wikidata.org/entity/"
 
 
 @dataclass
@@ -60,8 +61,14 @@ def strip_instruction_prefix(question: str) -> str:
 
 
 def _clean(value: object) -> str:
-    """Render a result value; dates lose their meaningless midnight time."""
+    """Render a result value for the reply.
+
+    Dates lose their meaningless midnight time, and an entity without a
+    label (it comes back as its URL) is shown as its bare ID, e.g. `Q110929386`.
+    """
     text = str(value)
+    if text.startswith(WD_ENTITY_PREFIX):
+        return text[len(WD_ENTITY_PREFIX) :]
     match = _TIME_SUFFIX.match(text)
     if match:
         return match.group(1)

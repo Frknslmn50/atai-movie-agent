@@ -171,6 +171,11 @@
    "category": "aggregation/count+year"
   },
   {
+   "q": "How many films did Woody Allen direct in the 1990s?",
+   "expected": "9",
+   "category": "aggregation/count+year"
+  },
+  {
    "q": "How many films directed by Woody Allen were released after 2000?",
    "expected": "11",
    "category": "aggregation/count+year"
@@ -184,6 +189,31 @@
    "q": "How many movies did Alfred Hitchcock direct before 1950?",
    "expected": "23",
    "category": "aggregation/count+year"
+  },
+  {
+   "q": "List the 90s films directed by Woody Allen",
+   "expected": "Manhattan Murder Mystery, Deconstructing Harry, Mighty Aphrodite, Husbands and Wives, Bullets Over Broadway, Shadows and Fog, Everyone Says I Love You, Alice, and Sweet and Lowdown",
+   "category": "aggregation/decade"
+  },
+  {
+   "q": "What movies did Ron Howard direct in the 1980s?",
+   "expected": "Gung Ho, Parenthood, Splash, Cocoon, and Willow",
+   "category": "aggregation/decade"
+  },
+  {
+   "q": "Which Woody Allen movies are from the 1970s?",
+   "expected": "Interiors, Manhattan, Everything You Always Wanted to Know About Sex*, Love and Death, Annie Hall, Everything You Always Wanted to Know About Sex* II, Sleeper, and Bananas",
+   "category": "aggregation/decade"
+  },
+  {
+   "q": "Which films starring Christopher Lee are from the 1960s?",
+   "expected": "The Oblong Box, The Two Faces of Dr. Jekyll, Crypt of the Vampire, and The Greatest Story Ever Told",
+   "category": "aggregation/decade"
+  },
+  {
+   "q": "Which horror films were made in the 1930s?",
+   "expected": "The Invisible Man, The Hound of the Baskervilles, Svengali, Dracula, Son of Frankenstein, The Old Dark House, Dr. Jekyll and Mr. Hyde, The Vampire Bat, The Hunchback of Notre Dame, Frankenstein, The Invisible Ray, Bride of Frankenstein, The Black Cat, Mark of the Vampire, Doctor X, Mad Love, The Mummy, Island of Lost Souls, The Most Dangerous Game, Freaks, White Zombie, Maniac, Mystery of the Wax Museum, The Raven, The Devil-Doll, The Mystery of Edwin Drood, and Dracula's Daughter",
+   "category": "aggregation/decade"
   },
   {
    "q": "What is the earliest comedy film directed by Woody Allen?",
@@ -263,6 +293,11 @@
   {
    "q": "What is the highest rated film directed by Woody Allen?",
    "expected": "Crimes and Misdemeanors",
+   "category": "aggregation/highest"
+  },
+  {
+   "q": "What is the highest rated film of the 1990s?",
+   "expected": "Acidulous Midtime Shed",
    "category": "aggregation/highest"
   },
   {
@@ -436,6 +471,26 @@
    "category": "aggregation/topN"
   },
   {
+   "q": "Which are the 3 best rated movies of Steven Spielberg?",
+   "expected": "The Color Purple and Always",
+   "category": "aggregation/topN"
+  },
+  {
+   "q": "What movies did Steven Spielberg direct in the 1990s?",
+   "expected": "The Lost World: Jurassic Park, Hook, Saving Private Ryan, Amistad, Jurassic Park, and Schindler's List",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which Alfred Hitchcock films came out in 1954?",
+   "expected": "Dial M for Murder and Rear Window",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which Steven Spielberg movies were released in 2002?",
+   "expected": "Minority Report and Catch Me If You Can",
+   "category": "aggregation/year"
+  },
+  {
    "q": "Which comedy films directed by Woody Allen were released after 1990?",
    "expected": "Deconstructing Harry, Manhattan Murder Mystery, Mighty Aphrodite, Café Society, Bullets Over Broadway, Shadows and Fog, Melinda and Melinda, Magic in the Moonlight, and Sweet and Lowdown",
    "category": "aggregation/year"
@@ -451,8 +506,23 @@
    "category": "aggregation/year"
   },
   {
+   "q": "Which films did Alfred Hitchcock direct between 1950 and 1955?",
+   "expected": "Dial M for Murder, I Confess, Stage Fright, The Trouble with Harry, To Catch a Thief, Strangers on a Train, and Rear Window",
+   "category": "aggregation/year"
+  },
+  {
    "q": "Which films did Alfred Hitchcock direct in 1960?",
    "expected": "Psycho",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which films did Alfred Hitchcock direct in the 1950s?",
+   "expected": "Dial M for Murder, Vertigo, I Confess, The Man Who Knew Too Much, Stage Fright, The Wrong Man, North by Northwest, The Trouble with Harry, To Catch a Thief, Strangers on a Train, and Rear Window",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which films did Alfred Hitchcock direct until 1954?",
+   "expected": "Dial M for Murder, Jamaica Inn, Secret Agent, The Manxman, The 39 Steps, Lifeboat, Shadow of a Doubt, Blackmail, The 39 Steps Vol. 2, I Confess, Stage Fright, Under Capricorn, Suspicion, The Man Who Knew Too Much, Rope, The Pleasure Garden, Spellbound, The Lady Vanishes, Rebecca, The Paradine Case, Number Seventeen, Saboteur, Mr. & Mrs. Smith, Foreign Correspondent, Notorious, Strangers on a Train, Juno and the Paycock, and Rear Window",
    "category": "aggregation/year"
   },
   {
@@ -506,6 +576,11 @@
    "category": "aggregation/year"
   },
   {
+   "q": "Which films with Donald Sutherland were released in 1970?",
+   "expected": "MASH and Kelly's Heroes",
+   "category": "aggregation/year"
+  },
+  {
    "q": "Which horror films did Christopher Lee star in after 1970?",
    "expected": "The House That Dripped Blood, Howling II: Your Sister Is a Werewolf, Horror Express, Tale of the Mummy, The Wicker Man, Nothing But the Night, Gremlins 2: The New Batch, The Satanic Rites of Dracula, and Sleepy Hollow",
    "category": "aggregation/year"
@@ -523,6 +598,11 @@
   {
    "q": "Which movies directed by Steven Spielberg came out after 2005?",
    "expected": "Indiana Jones and the Kingdom of the Crystal Skull, Lincoln, The BFG, War Horse, Bridge of Spies, The Fabelmans, The Post, and West Side Story",
+   "category": "aggregation/year"
+  },
+  {
+   "q": "Which movies with Christopher Lee were released until 1960?",
+   "expected": "Hamlet, Quo Vadis, The Curse of Frankenstein, Moulin Rouge, The Crimson Pirate, The Hound of the Baskervilles, Dracula, The Two Faces of Dr. Jekyll, Captain Horatio Hornblower R.N., and The Mummy",
    "category": "aggregation/year"
   },
   {
@@ -1266,6 +1346,11 @@
    "category": "negation/neg-word"
   },
   {
+   "q": "Which Christopher Nolan films are not war films, released after 2010?",
+   "expected": "The Dark Knight Rises, Interstellar, and Oppenheimer",
+   "category": "negation/neg-word"
+  },
+  {
    "q": "Which Christopher Nolan films do not belong to the war film genre?",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
    "category": "negation/neg-word"
@@ -1278,6 +1363,11 @@
   {
    "q": "Which films directed by Christopher Nolan do not have the genre war film?",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
+   "q": "Which films directed by Stanley Kubrick are not war films from 1957 onwards?",
+   "expected": "The Shining, Lolita, Eyes Wide Shut, 2001: A Space Odyssey, and A Clockwork Orange",
    "category": "negation/neg-word"
   },
   {
@@ -1309,6 +1399,11 @@
    "q": "Which films directed by Ridley Scott are not from the United States?",
    "expected": "The Duellists",
    "category": "negation/not-country"
+  },
+  {
+   "q": "Films with Michael Caine not directed by Christopher Nolan from 2010 on",
+   "expected": "Now You See Me, Youth, Kingsman: The Secret Service, Journey 2: The Mysterious Island, The Last Witch Hunter, and Now You See Me 2",
+   "category": "negation/not-directed"
   },
   {
    "q": "How many films written by Stanley Kubrick were not directed by Stanley Kubrick?",
@@ -1374,6 +1469,11 @@
    "q": "Which films directed by Wes Anderson are other than comedy films?",
    "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
    "category": "negation/other-than"
+  },
+  {
+   "q": "Wes Anderson films that are not comedies",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "category": "negation/phrasing"
   },
   {
    "q": "Which films did Christopher Nolan direct, other than war films?",
@@ -1657,96 +1757,6 @@
    "category": "aggregation/count"
   },
   {
-   "q": "How many films did Woody Allen direct in the 1990s?",
-   "expected_items": [
-    "9"
-   ],
-   "category": "aggregation/count+year"
-  },
-  {
-   "q": "List the 90s films directed by Woody Allen",
-   "expected_items": [
-    "Alice",
-    "Bullets Over Broadway",
-    "Deconstructing Harry",
-    "Everyone Says I Love You",
-    "Husbands and Wives",
-    "Manhattan Murder Mystery",
-    "Mighty Aphrodite",
-    "Shadows and Fog",
-    "Sweet and Lowdown"
-   ],
-   "category": "aggregation/decade"
-  },
-  {
-   "q": "What movies did Ron Howard direct in the 1980s?",
-   "expected_items": [
-    "Cocoon",
-    "Gung Ho",
-    "Parenthood",
-    "Splash",
-    "Willow"
-   ],
-   "category": "aggregation/decade"
-  },
-  {
-   "q": "Which Woody Allen movies are from the 1970s?",
-   "expected_items": [
-    "Annie Hall",
-    "Bananas",
-    "Everything You Always Wanted to Know About Sex*",
-    "Everything You Always Wanted to Know About Sex* II",
-    "Interiors",
-    "Love and Death",
-    "Manhattan",
-    "Sleeper"
-   ],
-   "category": "aggregation/decade"
-  },
-  {
-   "q": "Which films starring Christopher Lee are from the 1960s?",
-   "expected_items": [
-    "Crypt of the Vampire",
-    "The Greatest Story Ever Told",
-    "The Oblong Box",
-    "The Two Faces of Dr. Jekyll"
-   ],
-   "category": "aggregation/decade"
-  },
-  {
-   "q": "Which horror films were made in the 1930s?",
-   "expected_items": [
-    "Bride of Frankenstein",
-    "Doctor X",
-    "Dr. Jekyll and Mr. Hyde",
-    "Dracula",
-    "Dracula's Daughter",
-    "Frankenstein",
-    "Freaks",
-    "Island of Lost Souls",
-    "Mad Love",
-    "Maniac",
-    "Mark of the Vampire",
-    "Mystery of the Wax Museum",
-    "Son of Frankenstein",
-    "Svengali",
-    "The Black Cat",
-    "The Devil-Doll",
-    "The Hound of the Baskervilles",
-    "The Hunchback of Notre Dame",
-    "The Invisible Man",
-    "The Invisible Ray",
-    "The Most Dangerous Game",
-    "The Mummy",
-    "The Mystery of Edwin Drood",
-    "The Old Dark House",
-    "The Raven",
-    "The Vampire Bat",
-    "White Zombie"
-   ],
-   "category": "aggregation/decade"
-  },
-  {
    "q": "What is the earliest film released after 1990?",
    "expected_items": [
     "29th Street",
@@ -1934,13 +1944,6 @@
    "category": "aggregation/earliest"
   },
   {
-   "q": "What is the highest rated film of the 1990s?",
-   "expected_items": [
-    "Acidulous Midtime Shed"
-   ],
-   "category": "aggregation/highest"
-  },
-  {
    "q": "What is the highest rated film released in 2005?",
    "expected_items": [
     "Grizzly Man",
@@ -2016,130 +2019,6 @@
     "Sweet and Lowdown"
    ],
    "category": "aggregation/topN"
-  },
-  {
-   "q": "Which are the 3 best rated movies of Steven Spielberg?",
-   "expected_items": [
-    "Always",
-    "The Color Purple"
-   ],
-   "category": "aggregation/topN"
-  },
-  {
-   "q": "What movies did Steven Spielberg direct in the 1990s?",
-   "expected_items": [
-    "Amistad",
-    "Hook",
-    "Jurassic Park",
-    "Saving Private Ryan",
-    "Schindler's List",
-    "The Lost World: Jurassic Park"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which Alfred Hitchcock films came out in 1954?",
-   "expected_items": [
-    "Dial M for Murder",
-    "Rear Window"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which Steven Spielberg movies were released in 2002?",
-   "expected_items": [
-    "Catch Me If You Can",
-    "Minority Report"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which films did Alfred Hitchcock direct between 1950 and 1955?",
-   "expected_items": [
-    "Dial M for Murder",
-    "I Confess",
-    "Rear Window",
-    "Stage Fright",
-    "Strangers on a Train",
-    "The Trouble with Harry",
-    "To Catch a Thief"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which films did Alfred Hitchcock direct in the 1950s?",
-   "expected_items": [
-    "Dial M for Murder",
-    "I Confess",
-    "North by Northwest",
-    "Rear Window",
-    "Stage Fright",
-    "Strangers on a Train",
-    "The Man Who Knew Too Much",
-    "The Trouble with Harry",
-    "The Wrong Man",
-    "To Catch a Thief",
-    "Vertigo"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which films did Alfred Hitchcock direct until 1954?",
-   "expected_items": [
-    "Blackmail",
-    "Dial M for Murder",
-    "Foreign Correspondent",
-    "I Confess",
-    "Jamaica Inn",
-    "Juno and the Paycock",
-    "Lifeboat",
-    "Mr. & Mrs. Smith",
-    "Notorious",
-    "Number Seventeen",
-    "Rear Window",
-    "Rebecca",
-    "Rope",
-    "Saboteur",
-    "Secret Agent",
-    "Shadow of a Doubt",
-    "Spellbound",
-    "Stage Fright",
-    "Strangers on a Train",
-    "Suspicion",
-    "The 39 Steps",
-    "The 39 Steps Vol. 2",
-    "The Lady Vanishes",
-    "The Man Who Knew Too Much",
-    "The Manxman",
-    "The Paradine Case",
-    "The Pleasure Garden",
-    "Under Capricorn"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which films with Donald Sutherland were released in 1970?",
-   "expected_items": [
-    "Kelly's Heroes",
-    "MASH"
-   ],
-   "category": "aggregation/year"
-  },
-  {
-   "q": "Which movies with Christopher Lee were released until 1960?",
-   "expected_items": [
-    "Captain Horatio Hornblower R.N.",
-    "Dracula",
-    "Hamlet",
-    "Moulin Rouge",
-    "Quo Vadis",
-    "The Crimson Pirate",
-    "The Curse of Frankenstein",
-    "The Hound of the Baskervilles",
-    "The Mummy",
-    "The Two Faces of Dr. Jekyll"
-   ],
-   "category": "aggregation/year"
   },
   {
    "q": "Which films did Wes Anderson direct except Rushmore?",
@@ -2230,26 +2109,6 @@
    "category": "negation/neg-word"
   },
   {
-   "q": "Which Christopher Nolan films are not war films, released after 2010?",
-   "expected_items": [
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight Rises"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
-   "q": "Which films directed by Stanley Kubrick are not war films from 1957 onwards?",
-   "expected_items": [
-    "2001: A Space Odyssey",
-    "A Clockwork Orange",
-    "Eyes Wide Shut",
-    "Lolita",
-    "The Shining"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
    "q": "Which films directed by Ridley Scott were not produced in the United States?",
    "expected_items": [
     "The Duellists"
@@ -2257,31 +2116,11 @@
    "category": "negation/not-country"
   },
   {
-   "q": "Films with Michael Caine not directed by Christopher Nolan from 2010 on",
-   "expected_items": [
-    "Journey 2: The Mysterious Island",
-    "Kingsman: The Secret Service",
-    "Now You See Me",
-    "Now You See Me 2",
-    "The Last Witch Hunter",
-    "Youth"
-   ],
-   "category": "negation/not-directed"
-  },
-  {
    "q": "Which films produced by Stanley Kubrick were not directed by him?",
    "expected_items": [
     "A.I. Artificial Intelligence"
    ],
    "category": "negation/not-directed"
-  },
-  {
-   "q": "Wes Anderson films that are not comedies",
-   "expected_items": [
-    "Moonrise Kingdom",
-    "The Life Aquatic with Steve Zissou Vol. 2"
-   ],
-   "category": "negation/phrasing"
   },
   {
    "q": "Hey, quick question: who is in the cast of Curse of the Golden Flower?",
