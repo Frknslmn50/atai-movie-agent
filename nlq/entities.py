@@ -110,8 +110,6 @@ class EntityIndex:
             key, self._keys, scorer=fuzz.ratio, score_cutoff=FUZZY_CUTOFF, limit=10
         )
         if not hits and len(key) <= 10:
-            # Short names: one typo, two swapped letters included ("Pyscho"),
-            # already falls below the ratio cut-off.
             hits = process.extract(key, self._keys, scorer=OSA.distance, score_cutoff=1, limit=10)
         best = hits[0][1] if hits else None
         return [e for label, score, _ in hits if score == best for e in self.by_key[label]]

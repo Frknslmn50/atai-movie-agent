@@ -36,8 +36,6 @@ BOT_PASSWORD = ""
 DATA_DIR = "../../space_mounts/atai-hs26/dataset/"
 
 
-# Where the course dataset may be mounted; the first folder that contains
-# graph.nt wins (DATA_DIR in the environment overrides all of them).
 DATA_DIR_CANDIDATES = [
     "/files/dataset/space_mounts/atai-hs26/dataset",
     DATA_DIR,
@@ -45,10 +43,6 @@ DATA_DIR_CANDIDATES = [
     "dataset",
 ]
 
-# While the graph is still loading, a question waits this long for it before
-# getting LOADING_REPLY. Messages are handled one at a time, so a longer wait
-# saves more early questions; the grader allows 60 s per question, and a
-# typical answer then takes well under a second.
 STARTUP_WAIT_SECONDS = 40.0
 LOADING_REPLY = (
     "I'm still loading my movie knowledge graph. Please ask me again in a minute."
@@ -130,8 +124,6 @@ def load_in_background(settings, deferred: DeferredHandler) -> threading.Thread:
             graph = load_graph(settings, background_cache_write=True)
             engine = build_engine(graph)
             handler = build_handler(graph, engine)
-            # The graph lives for the whole run: keep the cyclic GC from
-            # rescanning its millions of objects (shorter pauses).
             gc.freeze()
             logger.info(
                 "Knowledge graph ready (%d triples) after %.0fs.", len(graph), time.time() - started
@@ -155,7 +147,7 @@ def main() -> None:
     logger.info("Dataset folder: %s", settings.data_dir)
 
     deferred = DeferredHandler()
-    load_in_background(settings, deferred)  # does not wait for the network
+    load_in_background(settings, deferred)
 
     connection = SpeakeasyConnection(settings)
     try:

@@ -110,7 +110,7 @@ def test_expired_session_on_send_leaves_the_loop_to_log_in_again():
 
     with pytest.raises(SessionExpiredError) as raised:
         captured["on_message"]("hi", fake_room)
-    assert raised.value.unsent == [("room-4", "reply")]  # posted after the next login
+    assert raised.value.unsent == [("room-4", "reply")]
 
 
 def test_run_message_loop_requires_a_connected_client():
@@ -199,8 +199,6 @@ def test_listen_forever_resets_the_delay_after_a_healthy_session():
         clock=lambda: next(times),
     )
 
-    # First failure after 1s -> 1s delay; second session ran 499s (healthy)
-    # -> the delay goes back to 1s instead of doubling to 2s.
     assert sleeps == [1.0, 1.0]
 
 
@@ -233,8 +231,8 @@ def test_reset_drops_the_old_client_without_leaking_it(monkeypatch):
     connection.reset()
 
     assert connection.client is None
-    assert unregistered == [old.logout]  # no logout request at exit for a dead session
-    old.sse_client.resp.close.assert_called_once_with()  # its event stream is closed
+    assert unregistered == [old.logout]
+    old.sse_client.resp.close.assert_called_once_with()
     old.logout.assert_not_called()
 
 

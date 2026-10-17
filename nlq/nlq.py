@@ -26,8 +26,6 @@ NOT_UNDERSTOOD_REPLY = (
     "question, e.g. \"Who directed Inception?\""
 )
 NO_ANSWER_REPLY = "I couldn't find an answer to that."
-# Verbalisation template from the course's examples:
-# "The factual answer is: Jeong Seo-kyeong and Park Chan-wook".
 FACTUAL_ANSWER_PREFIX = "The factual answer is: "
 
 # The official evaluation sends every question as e.g. "Please answer this
@@ -122,7 +120,6 @@ def _to_reply(intent, result: QueryResult) -> str:
         if not rows:
             return NO_ANSWER_REPLY
         return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows))
-    # Skolemised "unknown value" nodes (".well-known/genid/...") mean nothing to a user.
     rows = [(_clean(r[0]),) for r in result if r[0] is not None and "/.well-known/genid/" not in r[0]]
     if isinstance(intent, Lookup) and intent.count:
         return FACTUAL_ANSWER_PREFIX + str(len(rows))

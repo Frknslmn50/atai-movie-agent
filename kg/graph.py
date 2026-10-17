@@ -78,8 +78,6 @@ def _read_cache(path: str, graph_path: str) -> Graph | None:
                     return None
         elif os.path.getmtime(path) < os.path.getmtime(graph_path):
             return None
-        # Unpickling creates millions of objects and no garbage; the cyclic
-        # GC would only rescan them over and over (measured ~2x slower).
         gc.disable()
         try:
             with open(path, "rb") as f:
@@ -135,8 +133,6 @@ def load_graph(settings: Settings, background_cache_write: bool = False) -> Grap
     graph.parse(graph_path, format="nt")
     if background_cache_write:
         logger.info("Writing the graph cache in the background (about a minute)...")
-        # Not a daemon (which it would inherit from a daemon caller): exiting
-        # mid-write would leave no cache for the next start.
         threading.Thread(
             target=_write_cache, args=(graph, settings), name="kg-cache", daemon=False
         ).start()

@@ -132,8 +132,6 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
     ((_p("P1411"),), ["nominated for", "nominations?"]),
     ((P_BOX_OFFICE,), ["box office", "gross(?:ed|es)?", "earn(?:ed|s)?"]),
     ((_p("P19"),), ["place of birth", "born in", "birthplace"]),
-    # "born"/"died": a place or a date; the parser keeps the one the question
-    # word asks for ("When was X born?", "Where did X die?").
     ((_p("P19"), _p("P569")), ["born"]),
     ((_p("P569"),), ["date of birth", "birthday"]),
     ((_p("P20"),), ["place of death", "died in"]),
@@ -180,7 +178,6 @@ _SUPERLATIVE = (
 _SORT_CUES += [
     (r"(?:released|came out|premiered) (?:first|earliest)", P_DATE, "ASC"),
     (r"(?:released|came out|premiered) (?:last|latest)", P_DATE, "DESC"),
-    # As the question's last word: "Which film did Sofia Coppola direct last?"
     (r"first(?=\W*$)", P_DATE, "ASC"),
     (r"last(?=\W*$)", P_DATE, "DESC"),
     (rf"top\s+(?P<n>{_NUM})\s+rated", DDIS_RATING, "DESC"),
@@ -191,7 +188,7 @@ _LIMIT_RE = re.compile(
 _NEG_RE = re.compile(
     r"(?<=\w)n['’]t\b|\bnot\b|\bwithout\b|\bexcept\b|\bexcluding\b"
     r"|\bother than\b|\bnever\b|\bapart from\b|\bbesides\b|\bbut not\b"
-    r"|\b(?:did|do|does|is|are|was|were|has|have|had|could|would|ca|wo)nt\b"  # "didnt"
+    r"|\b(?:did|do|does|is|are|was|were|has|have|had|could|would|ca|wo)nt\b"
     r"|\bnon[\s-]+(?=\w)"
     # "no war films": only when films/movies follow, so a lowercase title like
     # "no country for old men" is not read as a negation.
@@ -213,7 +210,7 @@ _DECADE_RE = re.compile(
 _YEAR_OPS = {
     "after": ">", "since": ">=", "before": "<", "prior to": "<",
     "until": "<=", "through": "<=", "up to": "<=", "by": "<=",
-    "in": "=", "from": "=", "during": "=", "of": "=",  # "the highest rated movie of 2005"
+    "in": "=", "from": "=", "during": "=", "of": "=",
 }
 
 # Property labels too generic to be useful as free-standing cues.

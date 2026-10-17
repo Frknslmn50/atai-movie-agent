@@ -44,7 +44,6 @@ _YES_NO_STARTERS = frozenset(
 _SMALL_WORDS = frozenset("of the and in a an on at for to de la le vs and".split())
 _QUESTION_WORDS = frozenset("who whom whose what which when where how why".split())
 _GENRE_NOUNS = frozenset("film films movie movies genre".split())
-# Filler words that also start or end titles ("There Will Be Blood", "Schindler's List").
 _TITLE_LEADERS = frozenset("the a an there it her his one this".split())
 _TITLE_TRAILERS = frozenset("list her him it me you us them one".split())
 
@@ -56,10 +55,9 @@ _EDGE_PUNCT = " \t\n?!.,;:\"“”()[]"
 _LINK_PROPS = [_p(n) for n in "P136 P495 P364 P57 P58 P161 P162 P86 P272 P750 P840 P915 P921".split()]
 _P_DIRECTOR = _p("P57")
 _P_CAST = _p("P161")
-# Answers a when-/where-question may get from a cue with both kinds.
 _DATE_PROPS = {_p("P569"), _p("P570")}
 _PLACE_PROPS = {_p("P19"), _p("P20")}
-_NO_LINK = URIRef("urn:atai:no-link")  # a property no triple uses: the ASK answers "No."
+_NO_LINK = URIRef("urn:atai:no-link")
 _DATE_QUESTION_RE = re.compile(r"^\W*when\b|\b(?:what|which) (?:year|date)\b")
 
 
@@ -190,8 +188,6 @@ def extract_mention(
     content = [k for k, f in enumerate(is_filler) if not f]
     if not content:
         return None
-    # Keep a title-like filler word at the edges for fuzzy matching
-    # ("schindlers list", "there will be bloood").
     start, end = content[0], content[-1] + 1
     if start > 0 and tokens[start - 1].lower() in _TITLE_LEADERS:
         start -= 1
@@ -272,7 +268,7 @@ def _build_groups(
             j = i + 1
             while j < len(tokens) and tokens[j][0] == "C":
                 if pending and j + 1 < len(tokens) and tokens[j + 1][0] == "S":
-                    break  # "did X direct starring Y": X directed, Y stars
+                    break
                 cues.append(tokens[j][1])
                 j += 1
             mention = other = None
@@ -283,10 +279,9 @@ def _build_groups(
                 if yes_no and pending:
                     other = pending.pop()[0]
             elif pending:
-                # "do not have Michael Caine in the cast": the "not" came before the name.
                 mention, mention_neg = pending.pop()
             elif groups and neg:
-                mention = groups[-1].mention  # "direct but not write": the same person
+                mention = groups[-1].mention
             if mention:
                 groups.append(_Group(cues, mention, other, neg or mention_neg))
             neg = False
@@ -418,7 +413,7 @@ def parse_question(
 ) -> Intent | None:
     """Parse `question` into an intent, or None if it can't be understood."""
     if not any(c.islower() for c in question):
-        question = question.lower()  # ALL CAPS: capitals would look like titles ("THE DIRECTOR")
+        question = question.lower()
     masked, protected = _mask(question, index, graph, lexicon.genre_words)
     low = masked.lower()
     spans = lexicon.scan(low)
@@ -554,7 +549,7 @@ def _ask_without_cue(
                 prop = next(graph.predicates(s, o), None)
                 if prop is not None:
                     return Ask(s, prop, o)
-            return Ask(a, _NO_LINK, b)  # no relation at all: "No."
+            return Ask(a, _NO_LINK, b)
     return None
 
 

@@ -55,7 +55,6 @@ def test_load_graph_parses_then_reuses_the_cache(data_dir, monkeypatch):
 def test_cache_of_a_changed_graph_is_not_used(data_dir):
     kg_graph.load_graph(_settings(data_dir))
     stat = os.stat(data_dir / "graph.nt")
-    # Same mtime as before (e.g. copied with `cp -p`), different content.
     (data_dir / "graph.nt").write_text(NT + EXTRA, encoding="utf-8")
     os.utime(data_dir / "graph.nt", ns=(stat.st_atime_ns, stat.st_mtime_ns))
 
@@ -67,7 +66,7 @@ def test_cache_survives_a_copy_with_a_new_timestamp(data_dir, monkeypatch):
     stat = os.stat(data_dir / "graph.nt")
     os.utime(data_dir / "graph.nt", ns=(stat.st_atime_ns, stat.st_mtime_ns + 10**9))
 
-    _no_parsing(monkeypatch)  # same content: the cache is still valid
+    _no_parsing(monkeypatch)
     assert len(kg_graph.load_graph(_settings(data_dir))) == 2
 
 
@@ -98,7 +97,7 @@ def test_cache_falls_back_to_the_repository_folder(data_dir, tmp_path, monkeypat
     other = tmp_path / "other"
     other.mkdir()
     (other / "graph.nt").write_text(NT + EXTRA, encoding="utf-8")
-    assert len(kg_graph.load_graph(_settings(other))) == 3  # never the first dataset's cache
+    assert len(kg_graph.load_graph(_settings(other))) == 3
 
 
 def test_background_cache_writer_is_not_a_daemon(data_dir, monkeypatch):

@@ -65,8 +65,6 @@ def run_message_loop(connection: SpeakeasyConnection, handler: MessageHandler) -
             room.post_messages(reply)
         except Exception as error:
             if _is_unauthorized(error):
-                # Every later reply would fail too: leave the event loop so
-                # listen_forever logs in again and posts this reply then.
                 raise SessionExpiredError(
                     "Speakeasy session expired", [(room.room_id, reply)]
                 ) from error

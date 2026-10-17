@@ -568,14 +568,14 @@ def fix_engine() -> NlqEngine:
     _add(g, _e("Q10"), _p("P19"), _e("Q31"))
     _add(g, _e("Q10"), _p("P569"), Literal("1970-07-30", datatype=XSD.date))
     _add(g, _e("Q10"), _p("P22"), _e("Q32"))
-    _add(g, _e("Q10"), _p("P20"), _e("Q31"))  # a place of death, but no date of death
+    _add(g, _e("Q10"), _p("P20"), _e("Q31"))
     for qid, label in [("Q10", "Christopher Nolan"), ("Q14", "Actor One"), ("Q15", "Actor Two"),
                        ("Q50", "PG-13"), ("Q51", "Syncopy"), ("Q20", "science fiction film"),
                        ("Q31", "London"), ("Q32", "Brendan Nolan")]:
         _label(g, _e(qid), label)
-    _label(g, _e("Q19"), "Christopher Olsen")  # as close to "Christopher Nolen" as Nolan
+    _label(g, _e("Q19"), "Christopher Olsen")
     _add(g, _e("Q4"), _p("P161"), _e("Q19"))
-    _label(g, _e("Q99"), "The Director")  # would look like a title in ALL CAPS
+    _label(g, _e("Q99"), "The Director")
     for qid, title, director in [("Q4", "Lucas List", "Q12"), ("Q5", "Lost Film", None)]:
         _label(g, _e(qid), title)
         _add(g, _e(qid), _p("P31"), film)
@@ -588,18 +588,15 @@ def fix_engine() -> NlqEngine:
 @pytest.mark.parametrize(
     "question,expected",
     [
-        # Simple negation: a second relation, a name before its cue, a year.
         ("Which films did Christopher Nolan direct but not write?", {"Dunkirk", "Following"}),
         ("Which films directed by Christopher Nolan do not have Actor One in the cast?",
          {"Dunkirk", "Following"}),
         ("Which films directed by Christopher Nolan didnt star Actor One?", {"Dunkirk", "Following"}),
         ("Which films directed by Christopher Nolan were not released in the 2010s?", {"Following"}),
-        # Typos: a tie between two names, swapped letters, a title ending in a filler word.
         ("How many films did Christopher Nolen direct?", {"3"}),
         ("Who directed Dunkrik?", {"Christopher Nolan"}),
         ("Who directed Lucass List?", {"George Lucas"}),
         ("WHO IS THE DIRECTOR OF INCEPTION?", {"Christopher Nolan"}),
-        # Phrasings of the course's own examples.
         ("What is the MPAA film rating of Inception?", {"PG-13"}),
         ("Which company produced Inception?", {"Syncopy"}),
         ("Which movie has the highest user rating?", {"Inception"}),
@@ -607,16 +604,12 @@ def fix_engine() -> NlqEngine:
         ("Which Christopher Nolan film is rated highest?", {"Inception"}),
         ("Which film did Christopher Nolan direct last?", {"Dunkirk"}),
         ("How many films did Christopher Nolan direct in total?", {"3"}),
-        # Two names joined by "and" are two constraints.
         ("Which films star both Actor One and Actor Two?", {"Inception"}),
-        # A name before two relation words: each relation gets its own name.
         ("Which films did Christopher Nolan direct starring Actor Two?", {"Inception", "Dunkirk"}),
-        # Yes/no without a relation word.
         ("Was Actor One in Inception?", {"Yes."}),
         ("Was Actor One in Dunkirk?", {"No."}),
         ("Is Inception a science fiction film?", {"Yes."}),
         ("Is Dunkirk a science fiction film?", {"No."}),
-        # The question word picks the place or the date; a missing date is no film list.
         ("Where was Christopher Nolan born?", {"London"}),
         ("When was Christopher Nolan born?", {"1970-07-30"}),
         ("Where did Christopher Nolan die?", {"London"}),

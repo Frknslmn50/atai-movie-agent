@@ -37,7 +37,7 @@ class SpeakeasyConnection:
         except TypeError:
             # Older (pinned) builds may not accept a `logger` argument.
             client = Speakeasy(**kwargs)
-        client.login()  # only keep a client that is actually logged in
+        client.login()
         self.client = client
         return client
 
