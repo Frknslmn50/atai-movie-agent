@@ -78,6 +78,11 @@ def engine() -> NlqEngine:
     _label(g, _e("Q13"), "Nora Ephron")
     _label(g, _e("Q58"), "Wrote")  # a decoy label must not confuse cue matching
     _add(g, _e("Q1"), _p("P58"), _e("Q10"))
+    # Countries of origin: Inception and Dunkirk are British, Following American.
+    _add(g, _e("Q1"), _p("P495"), _e("Q30"))
+    _add(g, _e("Q2"), _p("P495"), _e("Q30"))
+    _add(g, _e("Q3"), _p("P495"), _e("Q31"))
+    _label(g, _e("Q31"), "United States")
     _add(g, _e("Q10"), _p("P27"), _e("Q30"))
     _label(g, _e("Q30"), "United Kingdom")
     for pid, text in [("P57", "director"), ("P136", "genre"), ("P577", "publication date")]:
@@ -194,6 +199,41 @@ def test_negated_genre_wordings(engine):
         "Which films directed by Christopher Nolan do not belong to the war film genre?",
     ):
         assert answer(engine, question) == "Inception", question
+
+
+def test_more_negation_words(engine):
+    for tail in (
+        "apart from war films",
+        "besides war films",
+        "that are non-war films",
+        "which are no war films",
+    ):
+        reply = answer(engine, f"Films directed by Christopher Nolan {tail}")
+        assert reply == "Inception", tail
+
+
+def test_negation_word_in_a_title_is_not_a_negation(engine):
+    # "no" is only a negation when films/movies follow it.
+    assert answer(engine, "Who directed Star Wars?") == "George Lucas"
+
+
+def test_a_named_film_can_be_excluded(engine):
+    assert _items(answer(engine, "Which films did Christopher Nolan direct except Dunkirk?")) == {
+        "Inception", "Following",
+    }
+    other = answer(engine, "Which films directed by Christopher Nolan other than Inception?")
+    assert _items(other) == {"Dunkirk", "Following"}
+    combined = "Which films directed by Christopher Nolan other than Inception are not science fiction?"
+    assert _items(answer(engine, combined)) == {"Dunkirk", "Following"}
+    assert answer(engine, "How many films did Christopher Nolan direct besides Inception?") == "2"
+
+
+def test_producing_in_a_country_means_country_of_origin(engine):
+    """"produced" is the producer relation, but a country is no producer."""
+    uk = answer(engine, "Which films were produced in the United Kingdom?")
+    assert _items(uk) == {"Inception", "Dunkirk"}
+    not_us = "Which films directed by Christopher Nolan were not produced in the United States?"
+    assert _items(answer(engine, not_us)) == {"Inception", "Dunkirk"}
 
 
 def test_genre_next_to_a_year_filter(engine):

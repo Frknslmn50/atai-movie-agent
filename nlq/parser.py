@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from rdflib import Graph, URIRef
 
-from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity
+from nlq.entities import FILM, INSTANCE_OF, EntityIndex, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
 from nlq.genres import P_GENRE
 from nlq.relations import FILM_PROPS, P_DATE, Lexicon, _p
@@ -279,10 +279,21 @@ def _resolve_hops(graph: Graph, entity: URIRef, cues: list[tuple[URIRef, ...]]):
                     chosen = Hop(prop, inverse=True)
                     break
         if chosen is None:
-            hops.append(Hop(alternatives[0]))
+            # The cue's relation has no data for this entity ("produced in
+            # the United States": a country is no producer). Ask the graph
+            # what the entity is a value of instead (country of origin).
+            repaired = _infer_constraint_prop(graph, entity) if pos == 0 else None
+            hops.append(Hop(repaired, inverse=True) if repaired else Hop(alternatives[0]))
             break
         hops.append(chosen)
     return hops
+
+
+def _find_film(surface: str, index: EntityIndex, graph: Graph) -> URIRef | None:
+    """The film a mention names (exact or fuzzy), or None if it names no film."""
+    found = index.candidates(surface) or index.fuzzy_candidates(surface)
+    films = [c for c in found if (c, INSTANCE_OF, FILM) in graph]
+    return rank_candidates(graph, films, set())[0] if films else None
 
 
 def _link_generic(
@@ -397,7 +408,12 @@ def parse_question(
     constraints: list[Constraint] = [
         Constraint(P_GENRE, genre, negated) for genre, negated in genres
     ]
+    exclude: list[URIRef] = []
     for surface, negated in loose:
+        film = _find_film(surface, index, graph) if negated else None
+        if film is not None:
+            exclude.append(film)  # "except Rushmore", "other than Lolita"
+            continue
         found = _link_generic(surface, index, graph)
         if found is None:
             return None
@@ -407,6 +423,7 @@ def parse_question(
     single_lookup = (
         len(resolved) == 1
         and not constraints
+        and not exclude
         and not resolved[0][2]
         and not any(h.inverse for h in resolved[0][1])
         and not sort
@@ -431,7 +448,7 @@ def parse_question(
     )
     if sort and limit is None:
         limit = 1
-    return Search(constraints, film_only, count, sort, limit, years)
+    return Search(constraints, film_only, count, sort, limit, years, exclude)
 
 
 def _ask(graph: Graph, a: URIRef, b: URIRef, alternatives: tuple[URIRef, ...]) -> Ask:

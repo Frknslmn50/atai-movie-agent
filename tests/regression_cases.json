@@ -751,6 +751,11 @@
    "category": "negation/except"
   },
   {
+   "q": "Which films directed by Stanley Kubrick other than Lolita are not war films?",
+   "expected": "The Shining, The Killing, Eyes Wide Shut, 2001: A Space Odyssey, Killer's Kiss, and A Clockwork Orange",
+   "category": "negation/exclude-entity"
+  },
+  {
    "q": "Which films directed by Denis Villeneuve are not mysteries?",
    "expected": "Dune, August 32nd on Earth, Prisoners, Maelstrom, and Cosmos",
    "category": "negation/generic-link"
@@ -836,12 +841,32 @@
    "category": "negation/neg+year"
   },
   {
+   "q": "Films directed by Christopher Nolan apart from war films",
+   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
+   "q": "Films directed by Christopher Nolan besides war films",
+   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
    "q": "Films directed by Christopher Nolan but not war films",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
    "category": "negation/neg-word"
   },
   {
+   "q": "Films directed by Christopher Nolan that are non-war films",
+   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
    "q": "Films directed by Christopher Nolan that never were war films",
+   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "category": "negation/neg-word"
+  },
+  {
+   "q": "Films directed by Christopher Nolan which are no war films",
    "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
    "category": "negation/neg-word"
   },
@@ -897,6 +922,11 @@
   },
   {
    "q": "Which films directed by Ridley Scott are not from the United States?",
+   "expected": "The Duellists",
+   "category": "negation/not-country"
+  },
+  {
+   "q": "Which films directed by Ridley Scott were not produced in the United States?",
    "expected": "The Duellists",
    "category": "negation/not-country"
   },
@@ -1270,86 +1300,6 @@
     "The Royal Tenenbaums"
    ],
    "category": "negation/exclude-entity"
-  },
-  {
-   "q": "Which films directed by Stanley Kubrick other than Lolita are not war films?",
-   "expected_items": [
-    "2001: A Space Odyssey",
-    "A Clockwork Orange",
-    "Eyes Wide Shut",
-    "Killer's Kiss",
-    "Lolita",
-    "The Killing",
-    "The Shining"
-   ],
-   "category": "negation/exclude-entity"
-  },
-  {
-   "q": "Films directed by Christopher Nolan apart from war films",
-   "expected_items": [
-    "Batman Begins",
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
-   "q": "Films directed by Christopher Nolan besides war films",
-   "expected_items": [
-    "Batman Begins",
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
-   "q": "Films directed by Christopher Nolan that are non-war films",
-   "expected_items": [
-    "Batman Begins",
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
-   "q": "Films directed by Christopher Nolan which are no war films",
-   "expected_items": [
-    "Batman Begins",
-    "Following",
-    "Inception",
-    "Insomnia",
-    "Interstellar",
-    "Oppenheimer",
-    "The Dark Knight",
-    "The Dark Knight Rises",
-    "The Prestige"
-   ],
-   "category": "negation/neg-word"
-  },
-  {
-   "q": "Which films directed by Ridley Scott were not produced in the United States?",
-   "expected_items": [
-    "The Duellists"
-   ],
-   "category": "negation/not-country"
   },
   {
    "q": "Which films produced by Stanley Kubrick were not directed by him?",

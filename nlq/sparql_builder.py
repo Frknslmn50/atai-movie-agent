@@ -52,6 +52,7 @@ def _search(intent: Search) -> str:
     for c in intent.constraints:
         triple = f"?s {_u(c.prop)} {_u(c.entity)}"
         lines.append(f"FILTER NOT EXISTS {{ {triple} }}" if c.negated else f"{triple} .")
+    lines += [f"FILTER(?s != {_u(entity)})" for entity in intent.exclude]
     if intent.years:
         lines.append(f"?s {_u(P_DATE)} ?year_date .")
         lines += [f"FILTER(YEAR(?year_date) {op} {year})" for op, year in intent.years]

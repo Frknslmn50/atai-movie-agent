@@ -141,7 +141,11 @@ _LIMIT_RE = re.compile(
 )
 _NEG_RE = re.compile(
     r"(?<=\w)n['’]t\b|\bnot\b|\bwithout\b|\bexcept\b|\bexcluding\b"
-    r"|\bother than\b|\bnever\b"
+    r"|\bother than\b|\bnever\b|\bapart from\b|\bbesides\b|\bbut not\b"
+    r"|\bnon[\s-]+(?=\w)"
+    # "no war films": only when films/movies follow, so a lowercase title like
+    # "no country for old men" is not read as a negation.
+    r"|\bno\b(?=\s+\w[\w\s-]*?\s+(?:films?|movies?)\b)"
 )
 _COUNT_RE = re.compile(r"\bhow many\b|\bnumber of\b|\bcount\b")
 _YEAR_RANGE_RE = re.compile(
