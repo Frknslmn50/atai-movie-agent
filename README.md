@@ -101,6 +101,8 @@ The bot starts loading the graph in the background and logs in to Speakeasy righ
 
 Factual answers use the course's template, `The factual answer is: Jeong Seo-kyeong and Park Chan-wook`; yes/no questions get "Yes." / "No.".
 
+Answer rules from the course forum (19.10.2026): subclasses of film (animated, short, TV film...) and film series/trilogies count as movies (series are left out of date and rating questions, where they would stand in for their first film); a genre includes its sub-genres (`wdt:P136/wdt:P279*`, so "comedy" covers "romantic comedy"); entities without a label are left out.
+
 ## Testing the question answering by hand
 
 Run these from the repo root (they load the graph through the cache above, ~15 s):

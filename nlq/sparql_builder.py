@@ -2,7 +2,8 @@
 
 from rdflib import URIRef
 
-from nlq.entities import FILM, INSTANCE_OF
+from nlq.entities import FILM, INSTANCE_OF, SUBCLASS_OF
+from nlq.genres import P_GENRE
 from nlq.intents import Ask, Intent, Lookup, Search
 from nlq.relations import P_DATE
 
@@ -16,19 +17,26 @@ def _u(uri: URIRef) -> str:
     return f"<{uri}>"
 
 
+def _relation(prop: URIRef) -> str:
+    """A genre also matches its sub-genres: "comedy" includes "romantic comedy"."""
+    if prop == P_GENRE:
+        return f"{_u(P_GENRE)}/{_u(SUBCLASS_OF)}*"
+    return _u(prop)
+
+
 def build_query(intent: Intent, film_classes: frozenset[URIRef] = frozenset({FILM})) -> str:
     """SPARQL for any intent. Answers bind `?answer` (first column).
 
     `film_classes` are the classes that count as "a film" in searches (film
-    and its subclasses: animated film, short film...; see
-    `nlq.entities.build_film_classes`).
+    and its subclasses: animated film, short film...; film series too, see
+    `nlq.entities.build_movie_classes`).
     """
     if isinstance(intent, Lookup):
         return _lookup(intent)
     if isinstance(intent, Search):
         return _search(intent, film_classes)
     if isinstance(intent, Ask):
-        return f"ASK {{ {_u(intent.subject)} {_u(intent.prop)} {_u(intent.object)} }}"
+        return f"ASK {{ {_u(intent.subject)} {_relation(intent.prop)} {_u(intent.object)} }}"
     raise TypeError(f"Unknown intent: {intent!r}")
 
 
@@ -61,7 +69,7 @@ def _film_patterns(film_classes: frozenset[URIRef]) -> list[str]:
 def _search(intent: Search, film_classes: frozenset[URIRef]) -> str:
     lines = []
     for c in intent.constraints:
-        triple = f"?s {_u(c.prop)} {_u(c.entity)}"
+        triple = f"?s {_relation(c.prop)} {_u(c.entity)}"
         lines.append(f"FILTER NOT EXISTS {{ {triple} }}" if c.negated else f"{triple} .")
     if intent.film_only:
         # With a relation ("directed by X", "genre comedy") the answer already

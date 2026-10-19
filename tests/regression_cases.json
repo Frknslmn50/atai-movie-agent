@@ -2,27 +2,27 @@
  "pass": [
   {
    "q": "Count the films directed by Alfred Hitchcock",
-   "expected": "41",
+   "expected": "42",
    "category": "aggregation/count"
   },
   {
    "q": "How many comedy films were released after 2010?",
-   "expected": "398",
+   "expected": "556",
    "category": "aggregation/count"
   },
   {
    "q": "How many films are comedies?",
-   "expected": "2291",
+   "expected": "3684",
    "category": "aggregation/count"
   },
   {
    "q": "How many films did Alfred Hitchcock direct?",
-   "expected": "41",
+   "expected": "42",
    "category": "aggregation/count"
   },
   {
    "q": "How many films did Christopher Lee star in?",
-   "expected": "55",
+   "expected": "58",
    "category": "aggregation/count"
   },
   {
@@ -32,7 +32,7 @@
   },
   {
    "q": "How many films did Ron Howard direct?",
-   "expected": "21",
+   "expected": "22",
    "category": "aggregation/count"
   },
   {
@@ -52,7 +52,7 @@
   },
   {
    "q": "How many films starring Christopher Lee are there?",
-   "expected": "55",
+   "expected": "58",
    "category": "aggregation/count"
   },
   {
@@ -67,7 +67,7 @@
   },
   {
    "q": "How many horror films are there?",
-   "expected": "1117",
+   "expected": "1278",
    "category": "aggregation/count"
   },
   {
@@ -77,17 +77,17 @@
   },
   {
    "q": "How many movies did Christopher Lee appear in?",
-   "expected": "55",
+   "expected": "58",
    "category": "aggregation/count"
   },
   {
    "q": "How many movies has Alfred Hitchcock directed?",
-   "expected": "41",
+   "expected": "42",
    "category": "aggregation/count"
   },
   {
    "q": "How many movies has Ron Howard directed?",
-   "expected": "21",
+   "expected": "22",
    "category": "aggregation/count"
   },
   {
@@ -102,7 +102,7 @@
   },
   {
    "q": "How many science fiction films are there?",
-   "expected": "1045",
+   "expected": "1188",
    "category": "aggregation/count"
   },
   {
@@ -117,12 +117,12 @@
   },
   {
    "q": "What is the number of films directed by Alfred Hitchcock?",
-   "expected": "41",
+   "expected": "42",
    "category": "aggregation/count"
   },
   {
    "q": "What is the number of films directed by Ron Howard?",
-   "expected": "21",
+   "expected": "22",
    "category": "aggregation/count"
   },
   {
@@ -132,17 +132,17 @@
   },
   {
    "q": "how many films did Ron Hovard direct?",
-   "expected": "21",
+   "expected": "22",
    "category": "aggregation/count"
   },
   {
    "q": "how many movies were directed by Alfred Hitchcock",
-   "expected": "41",
+   "expected": "42",
    "category": "aggregation/count"
   },
   {
    "q": "how many movies were directed by Ron Howard",
-   "expected": "21",
+   "expected": "22",
    "category": "aggregation/count"
   },
   {
@@ -152,12 +152,12 @@
   },
   {
    "q": "How many comedy films did Donald Sutherland star in?",
-   "expected": "5",
+   "expected": "8",
    "category": "aggregation/count+genre+person"
   },
   {
    "q": "How many comedy films did Woody Allen direct?",
-   "expected": "16",
+   "expected": "36",
    "category": "aggregation/count+genre+person"
   },
   {
@@ -167,7 +167,7 @@
   },
   {
    "q": "How many comedy films came out in 1985?",
-   "expected": "48",
+   "expected": "76",
    "category": "aggregation/count+year"
   },
   {
@@ -277,7 +277,7 @@
   },
   {
    "q": "What is the highest rated comedy film?",
-   "expected": "Fear of a Black Hat II",
+   "expected": "Rafter Romance Returns",
    "category": "aggregation/highest"
   },
   {
@@ -342,7 +342,7 @@
   },
   {
    "q": "What is the latest comedy film released before 1950?",
-   "expected": "Passport to Pimlico",
+   "expected": "Adam's Rib",
    "category": "aggregation/latest"
   },
   {
@@ -352,7 +352,7 @@
   },
   {
    "q": "What is the latest horror film starring Christopher Lee?",
-   "expected": "Sleepy Hollow",
+   "expected": "Sweeney Todd: The Demon Barber of Fleet Street",
    "category": "aggregation/latest"
   },
   {
@@ -437,7 +437,7 @@
   },
   {
    "q": "Give me the top 5 highest rated comedy films",
-   "expected": "Fear of a Black Hat II, Forrest Gump, Heart of a Dog, The Great Dictator, and Ringmaster Vol. 2",
+   "expected": "Rafter Romance Returns, Fear of a Black Hat II, Forrest Gump, Heart of a Dog, and The Great Dictator",
    "category": "aggregation/topN"
   },
   {
@@ -477,7 +477,7 @@
   },
   {
    "q": "What are the top 3 highest rated comedy films released after 2000?",
-   "expected": "Lage Raho Munna Bhai, Fantastic Mr. Fox, and Volver",
+   "expected": "Inglourious Basterds, Lage Raho Munna Bhai, Persepolis, and Donnie Darko",
    "category": "aggregation/topN"
   },
   {
@@ -492,7 +492,7 @@
   },
   {
    "q": "What are the top 3 highest rated horror films?",
-   "expected": "Leading Whin Slit, Submental Anacanthobatid Learn, and Ritzier Inner tube Beat",
+   "expected": "Leading Whin Slit, Death Spa Returns, and Submental Anacanthobatid Learn",
    "category": "aggregation/topN"
   },
   {
@@ -532,12 +532,12 @@
   },
   {
    "q": "Which comedy films directed by Woody Allen were released after 1990?",
-   "expected": "Deconstructing Harry, Manhattan Murder Mystery, Mighty Aphrodite, Café Society, Bullets Over Broadway, Shadows and Fog, Melinda and Melinda, Magic in the Moonlight, and Sweet and Lowdown",
+   "expected": "Shadows and Fog, Vicky Cristina Barcelona, Blue Jasmine, Café Society, Husbands and Wives, Deconstructing Harry, Manhattan Murder Mystery, Mighty Aphrodite, Bullets Over Broadway, Melinda and Melinda, Magic in the Moonlight, Sweet and Lowdown, Whatever Works, Irrational Man, and Midnight in Paris",
    "category": "aggregation/year"
   },
   {
    "q": "Which comedy films directed by Woody Allen were released before 1980?",
-   "expected": "Take the Money and Run, Annie Hall, and Sleeper",
+   "expected": "Take the Money and Run, Annie Hall, Sleeper, Bananas, Everything You Always Wanted to Know About Sex* II, Everything You Always Wanted to Know About Sex*, Love and Death, and Manhattan",
    "category": "aggregation/year"
   },
   {
@@ -602,7 +602,7 @@
   },
   {
    "q": "Which horror films did Christopher Lee star in after 1970?",
-   "expected": "The House That Dripped Blood, Howling II: Your Sister Is a Werewolf, Horror Express, Tale of the Mummy, The Wicker Man, Nothing But the Night, Gremlins 2: The New Batch, The Satanic Rites of Dracula, and Sleepy Hollow",
+   "expected": "The House That Dripped Blood, Howling II: Your Sister Is a Werewolf, Horror Express, Tale of the Mummy, The Wicker Man, Nothing But the Night, Gremlins 2: The New Batch, The Satanic Rites of Dracula, Sleepy Hollow, and Sweeney Todd: The Demon Barber of Fleet Street",
    "category": "aggregation/year"
   },
   {
@@ -642,12 +642,12 @@
   },
   {
    "q": "Show me movies James Mangold directed",
-   "expected": "Logan, Knight and Day, Ford v Ferrari, 3:10 to Yuma, Heavy, Walk the Line, Cop Land, Girl, Interrupted, and The Wolverine",
+   "expected": "Knight and Day, Ford v Ferrari, 3:10 to Yuma, Logan, Heavy, X-Men, Cop Land, Girl, Interrupted, Indiana Jones, The Wolverine, Walk the Line, and Wolverine",
    "category": "inverse/direct"
   },
   {
    "q": "What did James Mangold direct?",
-   "expected": "Logan, Knight and Day, Ford v Ferrari, 3:10 to Yuma, Heavy, Walk the Line, Cop Land, Girl, Interrupted, and The Wolverine",
+   "expected": "Knight and Day, Ford v Ferrari, 3:10 to Yuma, Logan, Heavy, X-Men, Cop Land, Girl, Interrupted, Indiana Jones, The Wolverine, Walk the Line, and Wolverine",
    "category": "inverse/direct"
   },
   {
@@ -667,7 +667,7 @@
   },
   {
    "q": "Which movies were directed by James Mangold?",
-   "expected": "Logan, Knight and Day, Ford v Ferrari, 3:10 to Yuma, Heavy, Walk the Line, Cop Land, Girl, Interrupted, and The Wolverine",
+   "expected": "Knight and Day, Ford v Ferrari, 3:10 to Yuma, Logan, Heavy, X-Men, Cop Land, Girl, Interrupted, Indiana Jones, The Wolverine, Walk the Line, and Wolverine",
    "category": "inverse/direct-small"
   },
   {
@@ -712,7 +712,7 @@
   },
   {
    "q": "Which comedies were directed by Wes Anderson?",
-   "expected": "Fantastic Mr. Fox, Bottle Rocket, The Grand Budapest Hotel, The Darjeeling Limited, Isle of Dogs, The Royal Tenenbaums, Rushmore, and The Life Aquatic with Steve Zissou",
+   "expected": "The Royal Tenenbaums, Rushmore, Moonrise Kingdom, Fantastic Mr. Fox, Bottle Rocket, The Grand Budapest Hotel, The Darjeeling Limited, Isle of Dogs, and The Life Aquatic with Steve Zissou",
    "category": "negation/control"
   },
   {
@@ -732,12 +732,12 @@
   },
   {
    "q": "Which thrillers were directed by Christopher Nolan?",
-   "expected": "Insomnia, Following, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Inception, and Interstellar",
+   "expected": "The Dark Knight, The Dark Knight Rises, Batman Begins, Insomnia, Following, Oppenheimer, The Prestige, Inception, and Interstellar",
    "category": "negation/control"
   },
   {
    "q": "Films directed by Christopher Nolan except thriller films",
-   "expected": "Batman Begins and Dunkirk",
+   "expected": "The Dark Knight trilogy and Dunkirk",
    "category": "negation/except"
   },
   {
@@ -747,7 +747,7 @@
   },
   {
    "q": "Which films directed by Wes Anderson except comedies?",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/except"
   },
   {
@@ -787,12 +787,12 @@
   },
   {
    "q": "Which films directed by James Cameron aren't dramas?",
-   "expected": "True Lies, T2-3D: Battle Across Time, and Avatar",
+   "expected": "T2-3D: Battle Across Time and True Lies",
    "category": "negation/generic-link"
   },
   {
    "q": "Which films directed by Stanley Kubrick are not thrillers?",
-   "expected": "Barry Lyndon, Spartacus, Lolita, The Killing, Fear and Desire, 2001: A Space Odyssey, Killer's Kiss, Dr. Strangelove, Paths of Glory, and Full Metal Jacket",
+   "expected": "Spartacus, Paths of Glory, 2001: A Space Odyssey, Barry Lyndon, Fear and Desire, Lolita, Killer's Kiss, Dr. Strangelove, and Full Metal Jacket",
    "category": "negation/generic-link"
   },
   {
@@ -802,7 +802,7 @@
   },
   {
    "q": "How many films directed by Christopher Nolan are not war films?",
-   "expected": "10",
+   "expected": "11",
    "category": "negation/neg+count"
   },
   {
@@ -822,7 +822,7 @@
   },
   {
    "q": "How many films directed by Wes Anderson are not comedies?",
-   "expected": "2",
+   "expected": "1",
    "category": "negation/neg+count"
   },
   {
@@ -842,37 +842,37 @@
   },
   {
    "q": "Which films directed by Wes Anderson are not comedies released after 2005?",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/neg+year"
   },
   {
    "q": "Films directed by Christopher Nolan apart from war films",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
    "q": "Films directed by Christopher Nolan besides war films",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
    "q": "Films directed by Christopher Nolan but not war films",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
    "q": "Films directed by Christopher Nolan that are non-war films",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
    "q": "Films directed by Christopher Nolan that never were war films",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
    "q": "Films directed by Christopher Nolan which are no war films",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
@@ -882,7 +882,7 @@
   },
   {
    "q": "Which Christopher Nolan films do not belong to the war film genre?",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
@@ -892,7 +892,7 @@
   },
   {
    "q": "Which films directed by Christopher Nolan do not have the genre war film?",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/neg-word"
   },
   {
@@ -962,17 +962,17 @@
   },
   {
    "q": "Films directed by Wes Anderson that are not comedy films",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/not-genre"
   },
   {
    "q": "List the films directed by Christopher Nolan that aren't thrillers",
-   "expected": "Batman Begins and Dunkirk",
+   "expected": "The Dark Knight trilogy and Dunkirk",
    "category": "negation/not-genre"
   },
   {
    "q": "Which films directed by Christopher Nolan are not war films?",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/not-genre"
   },
   {
@@ -987,7 +987,7 @@
   },
   {
    "q": "Which films directed by Wes Anderson are not comedies?",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/not-genre"
   },
   {
@@ -1002,17 +1002,17 @@
   },
   {
    "q": "Which films directed by Wes Anderson are other than comedy films?",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/other-than"
   },
   {
    "q": "Wes Anderson films that are not comedies",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/phrasing"
   },
   {
    "q": "Which films did Christopher Nolan direct, other than war films?",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/phrasing"
   },
   {
@@ -1022,17 +1022,17 @@
   },
   {
    "q": "Which films did Wes Anderson direct that are not comedies?",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/phrasing"
   },
   {
    "q": "Which films directed by Christopher Nolan weren't war films?",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/phrasing"
   },
   {
    "q": "Which films directed by Wes Anderson don't belong to the comedy genre?",
-   "expected": "The Life Aquatic with Steve Zissou Vol. 2 and Moonrise Kingdom",
+   "expected": "The Life Aquatic with Steve Zissou Vol. 2",
    "category": "negation/phrasing"
   },
   {
@@ -1047,7 +1047,7 @@
   },
   {
    "q": "Which Christopher Nolan films are without war genre?",
-   "expected": "The Dark Knight Rises, Batman Begins, Interstellar, Inception, Insomnia, Following, The Dark Knight, Oppenheimer, and The Prestige",
+   "expected": "Insomnia, Following, Inception, The Dark Knight trilogy, The Dark Knight, Oppenheimer, The Dark Knight Rises, The Prestige, Batman Begins, and Interstellar",
    "category": "negation/without"
   },
   {
@@ -1067,7 +1067,7 @@
   },
   {
    "q": "In how many films did Michael Caine act?",
-   "expected": "55",
+   "expected": "56",
    "category": "round2/aggregate"
   },
   {
@@ -1087,17 +1087,17 @@
   },
   {
    "q": "Please answer this question with a factual approach: How many films did Robert De Niro star in?",
-   "expected": "63",
+   "expected": "65",
    "category": "round2/aggregate"
   },
   {
    "q": "Please answer this question with a factual approach: How many movies starred Liam Neeson?",
-   "expected": "54",
+   "expected": "59",
    "category": "round2/aggregate"
   },
   {
    "q": "Please answer this question with a factual approach: How many thrillers starred Liam Neeson?",
-   "expected": "9",
+   "expected": "16",
    "category": "round2/aggregate"
   },
   {
@@ -1152,7 +1152,7 @@
   },
   {
    "q": "Please answer this question with a factual approach: Which comedies did Billy Wilder direct?",
-   "expected": "The Fortune Cookie, Stalag 17, Kiss Me, Stupid, The Seven Year Itch, One, Two, Three, and Irma la Douce",
+   "expected": "Sabrina, The Front Page, The Fortune Cookie, Stalag 17, Kiss Me, Stupid, The Seven Year Itch, One, Two, Three, Irma la Douce, Some Like It Hot, A Foreign Affair, and The Apartment",
    "category": "round2/aggregate"
   },
   {
@@ -1247,7 +1247,7 @@
   },
   {
    "q": "Please answer this question with a factual approach: Which fantasy films did Peter Jackson direct?",
-   "expected": "The Lord of the Rings: The Fellowship of the Ring, The Lord of the Rings: The Return of the King, The Lord of the Rings: The Two Towers, The Hobbit: The Desolation of Smaug, The Hobbit: The Battle of the Five Armies, The Hobbit: An Unexpected Journey, and The Lovely Bones",
+   "expected": "The Lord of the Rings: The Fellowship of the Ring, The Lord of the Rings: The Return of the King, The Lord of the Rings: The Two Towers, The Hobbit: The Desolation of Smaug, The Hobbit: The Battle of the Five Armies, The Hobbit trilogy, The Hobbit: An Unexpected Journey, The Lovely Bones, and The Lord of the Rings",
    "category": "round2/genre"
   },
   {
@@ -1267,7 +1267,7 @@
   },
   {
    "q": "Please answer this question with a factual approach: Which films directed by Sergio Leone are not spaghetti westerns?",
-   "expected": "Once Upon a Time in America and Sodom and Gomorrah",
+   "expected": "Once Upon a Time in America, Sodom and Gomorrah, and America trilogy",
    "category": "round2/genre"
   },
   {
@@ -1347,7 +1347,7 @@
   },
   {
    "q": "Which films directed by Sergio Leone are not Western films?",
-   "expected": "Once Upon a Time in America and Sodom and Gomorrah",
+   "expected": "Once Upon a Time in America, Sodom and Gomorrah, Dollars Trilogy, and America trilogy",
    "category": "round2/genre"
   },
   {
@@ -1357,7 +1357,7 @@
   },
   {
    "q": "Which films directed by Tim Burton are not fantasy films?",
-   "expected": "Planet of the Apes, Big Eyes, Mars Attacks!, Ed Wood, Pee-wee's Big Adventure, Batman, and Sweeney Todd: The Demon Barber of Fleet Street",
+   "expected": "Planet of the Apes, Big Eyes, Mars Attacks!, Ed Wood, Pee-wee's Big Adventure, Batman, Sweeney Todd: The Demon Barber of Fleet Street, and Batman film series 1989-97",
    "category": "round2/genre"
   },
   {
@@ -1367,7 +1367,7 @@
   },
   {
    "q": "Which spaghetti westerns did Sergio Leone direct?",
-   "expected": "A Fistful of Dollars, For a Few Dollars More, Once Upon a Time in the West, and The Good, the Bad and the Ugly",
+   "expected": "A Fistful of Dollars, Dollars Trilogy, For a Few Dollars More, Once Upon a Time in the West, and The Good, the Bad and the Ugly",
    "category": "round2/genre"
   },
   {
@@ -1387,7 +1387,7 @@
   },
   {
    "q": "How many films directed by Danny Boyle are other than drama films?",
-   "expected": "4",
+   "expected": "5",
    "category": "round2/negation"
   },
   {
@@ -1402,7 +1402,7 @@
   },
   {
    "q": "How many films starring Jackie Chan were not directed by Jackie Chan?",
-   "expected": "19",
+   "expected": "20",
    "category": "round2/negation"
   },
   {
@@ -1412,17 +1412,17 @@
   },
   {
    "q": "Please answer this question with a factual approach: How many films directed by Danny Boyle are not from the United Kingdom?",
-   "expected": "1",
+   "expected": "2",
    "category": "round2/negation"
   },
   {
    "q": "Please answer this question with a factual approach: How many films directed by Jon Favreau aren't science fiction films?",
-   "expected": "5",
+   "expected": "7",
    "category": "round2/negation"
   },
   {
    "q": "Please answer this question with a factual approach: How many films directed by Paul W. S. Anderson are without the genre action film?",
-   "expected": "2",
+   "expected": "1",
    "category": "round2/negation"
   },
   {
@@ -1432,7 +1432,7 @@
   },
   {
    "q": "Please answer this question with a factual approach: Which films directed by Barry Sonnenfeld except comedy movies?",
-   "expected": "Men in Black 3 Part 2 and For Love or Money",
+   "expected": "Men in Black 3 Part 2 and Men in Black",
    "category": "round2/negation"
   },
   {
@@ -1462,12 +1462,12 @@
   },
   {
    "q": "Please answer this question with a factual approach: Which films directed by Jon Favreau do not star Robert Downey Jr.?",
-   "expected": "The Jungle Book, Made, Zathura: A Space Adventure, Elf, The Lion King, and Cowboys & Aliens",
+   "expected": "The Jungle Book, Made, Zathura: A Space Adventure, Elf, The Lion King, Cowboys & Aliens, and Iron Man",
    "category": "round2/negation"
   },
   {
    "q": "Please answer this question with a factual approach: Which films directed by Kevin Smith are not comedy dramas?",
-   "expected": "Mallrats, Dogma, Zack and Miri Make a Porno, Tusk, Clerks, Red State, Jay and Silent Bob Strike Back, and Clerks II",
+   "expected": "True North trilogy, Mallrats, Dogma, Zack and Miri Make a Porno, Tusk, Clerks, Red State, Jay and Silent Bob Strike Back, and Clerks II",
    "category": "round2/negation"
   },
   {
@@ -1507,22 +1507,22 @@
   },
   {
    "q": "Which films directed by Jon Favreau are not action films and not adventure films?",
-   "expected": "Made, Elf, and Chef",
+   "expected": "Marvel Cinematic Universe Phase One, Made, Elf, Iron Man, and Chef",
    "category": "round2/negation"
   },
   {
    "q": "Which films directed by Jon Favreau weren't action films?",
-   "expected": "Made, Elf, The Lion King, and Chef",
+   "expected": "Marvel Cinematic Universe Phase One, Made, Elf, The Lion King, Iron Man, and Chef",
    "category": "round2/negation"
   },
   {
    "q": "Which films directed by Martin Campbell are without the genre thriller film?",
-   "expected": "The Mask of Zorro, GoldenEye, and Green Lantern",
+   "expected": "Green Lantern",
    "category": "round2/negation"
   },
   {
    "q": "Which films directed by Paul W. S. Anderson are other than science fiction movies?",
-   "expected": "The Three Musketeers and Mortal Kombat",
+   "expected": "Mortal Kombat",
    "category": "round2/negation"
   },
   {
@@ -1627,7 +1627,7 @@
   },
   {
    "q": "Please answer this question with a factual approach: Which awards did the movie Behind the Haystacks receive?",
-   "expected": "Iris Award for Best Feature Film, Q114796785, Q114796878, Q114796842, Q114796858, Iris Award for Best Director, Q114796853, Q114796824, IFFI Best Debut Director Award, Q114796819, and Q114796861",
+   "expected": "Iris Award for Best Feature Film, Iris Award for Best Director, and IFFI Best Debut Director Award",
    "category": "round2/official-style"
   },
   {
@@ -1772,7 +1772,7 @@
   },
   {
    "q": "Which awards did the movie 'Who's Stopping Us' receive?",
-   "expected": "Goya Award for Best Documentary Film, Q110929254, Q110916730, and Silver Shell for Best Supporting Performance",
+   "expected": "Goya Award for Best Documentary Film and Silver Shell for Best Supporting Performance",
    "category": "round2/official-style"
   },
   {
@@ -1782,7 +1782,7 @@
   },
   {
    "q": "Which awards did the movie Maixabel receive?",
-   "expected": "Premio Feroz for Best Drama, Q110929386, Q110929202, and Q124611450",
+   "expected": "Premio Feroz for Best Drama",
    "category": "round2/official-style"
   },
   {
@@ -2539,6 +2539,16 @@
    "q": "who wrote parasite",
    "expected": "Bong Joon-ho and Han Jin-won",
    "category": "wording/writer"
+  },
+  {
+   "q": "What is the oldest western film?",
+   "expected": "The Great Train Robbery",
+   "category": "round2/aggregate"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which comedy horror films did Wes Craven direct?",
+   "expected": "Scream 2, Scream 4, Shocker, The People Under the Stairs, and Vampire in Brooklyn",
+   "category": "round2/genre"
   }
  ],
  "pending": [
@@ -2648,13 +2658,6 @@
    "category": "round2/aggregate"
   },
   {
-   "q": "What is the oldest western film?",
-   "expected_items": [
-    "Hell's Hinges"
-   ],
-   "category": "round2/aggregate"
-  },
-  {
    "q": "How many documentaries are there?",
    "expected_items": [
     "361"
@@ -2693,17 +2696,6 @@
    "q": "Please answer this question with a factual approach: What is the highest rated animated film?",
    "expected_items": [
     "Hey Arnold!: The Movie"
-   ],
-   "category": "round2/genre"
-  },
-  {
-   "q": "Please answer this question with a factual approach: Which comedy horror films did Wes Craven direct?",
-   "expected_items": [
-    "Scream 2",
-    "Scream 4",
-    "Shocker",
-    "The People Under the Stairs",
-    "Vampire in Brooklyn"
    ],
    "category": "round2/genre"
   },
