@@ -5,6 +5,8 @@ course's example questions and the Stage 1 grading questions (rephrased in
 natural language) against the real knowledge graph.
 """
 
+import re
+
 import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS, XSD
@@ -24,9 +26,11 @@ WDT = "http://www.wikidata.org/prop/direct/"
 
 
 def answer(engine: NlqEngine, question: str) -> str:
-    """The reply without the "The factual answer is: " template prefix, which
-    test_answers_use_the_course_template checks once."""
-    return full_answer(engine, question).removeprefix(FACTUAL_ANSWER_PREFIX)
+    """The reply without the "The factual answer is: " template prefix and
+    the " (Q...)" after each entity, which test_answers_use_the_course_template
+    checks once."""
+    reply = full_answer(engine, question).removeprefix(FACTUAL_ANSWER_PREFIX)
+    return re.sub(r" \(Q\d+\)", "", reply)
 
 
 def _e(qid: str) -> URIRef:
@@ -146,7 +150,7 @@ def test_forward_lookup(engine):
 
 def test_answers_use_the_course_template(engine):
     assert full_answer(engine, "Who directed Inception?") == (
-        "The factual answer is: Christopher Nolan"
+        "The factual answer is: Christopher Nolan (Q10)"
     )
     assert full_answer(engine, "How many movies did Christopher Nolan direct?") == (
         "The factual answer is: 3"
@@ -476,7 +480,7 @@ def test_released_first_and_last_are_sorts(tie_engine):
     assert answer(tie_engine, "Which film came out last?") == "Film C"
 
 
-def test_unlabeled_entity_is_shown_as_its_id_not_a_url():
+def test_unlabeled_entity_is_left_out():
     g = Graph()
     _label(g, _e("Q11424"), "film")
     _label(g, _e("Q70"), "Haystacks")
@@ -484,8 +488,34 @@ def test_unlabeled_entity_is_shown_as_its_id_not_a_url():
     _label(g, _e("Q72"), "Best Film")
     _add(g, _e("Q70"), _p("P166"), _e("Q72"))
     reply = answer(build_engine(g), "Which awards did the movie Haystacks receive?")
-    assert _items(reply) == {"Q71", "Best Film"}
-    assert "http" not in reply
+    assert _items(reply) == {"Best Film"}
+    assert answer(build_engine(g), "How many awards did the movie Haystacks receive?") == "1"
+
+
+def test_film_series_are_movies_and_genres_include_sub_genres():
+    """The course's forum answers: film series and trilogies count as movies,
+    and "comedy" also covers sub-genres such as "romantic comedy"."""
+    g = Graph()
+    film, trilogy, director = _e("Q11424"), _e("Q13593818"), _e("Q9")
+    comedy, comedy_film, romcom = _e("Q40831"), _e("Q157443"), _e("Q860626")
+    _add(g, trilogy, _p("P279"), _e("Q24856"))
+    _add(g, comedy_film, _p("P279"), comedy)
+    _add(g, romcom, _p("P279"), comedy)
+    for entity, label in [(comedy, "comedy"), (comedy_film, "comedy film"),
+                          (romcom, "romantic comedy"), (director, "Some Director")]:
+        _label(g, entity, label)
+    for qid, title, kind, genre in [("Q1", "Alpha", film, comedy_film), ("Q2", "Beta", film, romcom),
+                                    ("Q3", "Gamma Trilogy", trilogy, None)]:
+        _label(g, _e(qid), title)
+        _add(g, _e(qid), _p("P31"), kind)
+        _add(g, _e(qid), _p("P57"), director)
+        if genre is not None:
+            _add(g, _e(qid), _p("P136"), genre)
+    engine = build_engine(g)
+    assert _items(answer(engine, "Which movies did Some Director direct?")) == {
+        "Alpha", "Beta", "Gamma Trilogy"}
+    assert _items(answer(engine, "Which comedies did Some Director direct?")) == {"Alpha", "Beta"}
+    assert answer(engine, "Is Beta a comedy?") == "Yes."
 
 
 PREFIXES = [

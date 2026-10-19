@@ -16,6 +16,7 @@ from rapidfuzz.distance import OSA
 
 WD_NS = "http://www.wikidata.org/entity/"
 FILM = URIRef(WD_NS + "Q11424")
+FILM_SERIES = URIRef(WD_NS + "Q24856")
 INSTANCE_OF = URIRef("http://www.wikidata.org/prop/direct/P31")
 SUBCLASS_OF = URIRef("http://www.wikidata.org/prop/direct/P279")
 
@@ -27,22 +28,33 @@ _NOT_MOVIE_CLASSES = frozenset(
 )
 
 
+def _used_subclasses(graph: Graph, root: URIRef) -> set[URIRef]:
+    """`root` and every class below it ("subclass of" links) that has entities."""
+    classes = {root}
+    frontier = [root]
+    while frontier:
+        for sub in graph.subjects(SUBCLASS_OF, frontier.pop()):
+            if sub not in classes:
+                classes.add(sub)
+                frontier.append(sub)
+    return {c for c in classes if next(graph.subjects(INSTANCE_OF, c), None) is not None}
+
+
 def build_film_classes(graph: Graph) -> frozenset[URIRef]:
     """`film` plus every subclass of it that has entities (animated film,
     short film, television film, silent film...), found by following
     "subclass of" links. Animated films are films, but the graph types them
     as "animated film", so `P31 = film` alone misses about 7% of all movies.
     """
-    classes = {FILM}
-    frontier = [FILM]
-    while frontier:
-        for sub in graph.subjects(SUBCLASS_OF, frontier.pop()):
-            if sub not in classes:
-                classes.add(sub)
-                frontier.append(sub)
-    classes -= _NOT_MOVIE_CLASSES
-    used = {c for c in classes if next(graph.subjects(INSTANCE_OF, c), None) is not None}
-    return frozenset(used | {FILM})
+    return frozenset((_used_subclasses(graph, FILM) - _NOT_MOVIE_CLASSES) | {FILM})
+
+
+def build_movie_classes(graph: Graph, film_classes: frozenset[URIRef]) -> frozenset[URIRef]:
+    """The classes whose entities are answers to "which movies...": films plus
+    film series and trilogies, which the course counts as movies. Linking a
+    title still uses `film_classes`, so a title means the film, not its series.
+    """
+    return film_classes | _used_subclasses(graph, FILM_SERIES)
 
 
 def is_film(graph: Graph, entity: URIRef, film_classes: frozenset[URIRef]) -> bool:

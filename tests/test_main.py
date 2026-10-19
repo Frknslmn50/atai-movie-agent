@@ -54,7 +54,7 @@ def test_build_handler_routes_sparql_and_natural_language():
         "SELECT ?l WHERE { ?m rdfs:label ?l . FILTER(?l = \"Inception\") }"
     )
     assert handler(sparql, "room") == "Inception"
-    assert handler("Who directed Inception?", "room") == FACTUAL_ANSWER_PREFIX + "Christopher Nolan"
+    assert handler("Who directed Inception?", "room") == FACTUAL_ANSWER_PREFIX + "Christopher Nolan (Q2)"
 
 
 def test_deferred_handler_answers_loading_until_ready():

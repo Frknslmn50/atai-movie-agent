@@ -4,7 +4,7 @@ import logging
 import re
 from dataclasses import dataclass
 
-from rdflib import Graph
+from rdflib import Graph, URIRef
 
 from kg.sparql import (
     QueryResult,
@@ -13,7 +13,12 @@ from kg.sparql import (
     format_answer,
     run_query,
 )
-from nlq.entities import EntityIndex, build_entity_index, build_film_classes
+from nlq.entities import (
+    EntityIndex,
+    build_entity_index,
+    build_film_classes,
+    build_movie_classes,
+)
 from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
@@ -39,6 +44,9 @@ _INSTRUCTION_PREFIX = re.compile(
 _TIME_SUFFIX = re.compile(r"^(\d{4}-\d{2}-\d{2})T00:00:00(?:Z|[+-]00:00)?$")
 QUERY_TIMEOUT_SECONDS = 20.0
 WD_ENTITY_PREFIX = "http://www.wikidata.org/entity/"
+# Values that come back as a URL have no label: an entity without one, or an
+# "unknown value" placeholder. The course's answers only list labelled entities.
+_UNLABELED = (WD_ENTITY_PREFIX, "http://www.wikidata.org/.well-known/genid/")
 # The task says no graded question needs more than 10 answers. Replies are
 # cut at 15 (a margin of 5) so that "Which films are comedies?" doesn't send
 # thousands of names in one chat message.
@@ -52,13 +60,17 @@ class NlqEngine:
     graph: Graph
     index: EntityIndex
     lexicon: Lexicon
+    movie_classes: frozenset[URIRef]
 
 
 def build_engine(graph: Graph) -> NlqEngine:
     """Index the graph's labels and relations (a few seconds, once)."""
     film_classes = build_film_classes(graph)
     return NlqEngine(
-        graph, build_entity_index(graph, film_classes), Lexicon(graph, film_classes)
+        graph,
+        build_entity_index(graph, film_classes),
+        Lexicon(graph, film_classes),
+        build_movie_classes(graph, film_classes),
     )
 
 
@@ -69,14 +81,9 @@ def strip_instruction_prefix(question: str) -> str:
 
 
 def _clean(value: object) -> str:
-    """Render a result value for the reply.
-
-    Dates lose their meaningless midnight time, and an entity without a
-    label (it comes back as its URL) is shown as its bare ID, e.g. `Q110929386`.
-    """
+    """Render a result value for the reply: dates lose their meaningless
+    midnight time, whole numbers their ".0"."""
     text = str(value)
-    if text.startswith(WD_ENTITY_PREFIX):
-        return text[len(WD_ENTITY_PREFIX) :]
     match = _TIME_SUFFIX.match(text)
     if match:
         return match.group(1)
@@ -85,10 +92,26 @@ def _clean(value: object) -> str:
     return text
 
 
+def _render(row) -> str | None:
+    """One answer of a result row (answer, ..., answer node).
+
+    An entity is "Christopher Nolan (Q25191)": the course's grader matches
+    the label or the QID. A date or number is shown as is. An entity without
+    a label gives None, since the course's answers leave those out.
+    """
+    text = str(row[0])
+    if text.startswith(_UNLABELED):
+        return None
+    node = str(row[-1]) if len(row) > 1 else ""
+    if node.startswith(WD_ENTITY_PREFIX):
+        return f"{text} ({node[len(WD_ENTITY_PREFIX):]})"
+    return _clean(text)
+
+
 def _limit_with_ties(rows: list, limit: int) -> list[str]:
     """First `limit` distinct answers of a sorted result, plus any tied with the last.
 
-    `rows` are (answer, sort value) in sorted order. "Earliest film after
+    `rows` are (answer, sort value, film) in sorted order. "Earliest film after
     1990" has dozens of films sharing the year-only date 1991-01-01; all of
     them are correct answers, so none is dropped (up to MAX_ANSWERS).
     """
@@ -97,8 +120,8 @@ def _limit_with_ties(rows: list, limit: int) -> list[str]:
     for row in rows:
         if row[0] is None:
             continue
-        text, sort_value = _clean(row[0]), _clean(row[1])
-        if text in kept:
+        text, sort_value = _render(row), _clean(row[1])
+        if text is None or text in kept:
             continue
         if len(kept) >= limit and sort_value != boundary:
             break
@@ -120,7 +143,8 @@ def _to_reply(intent, result: QueryResult) -> str:
         if not rows:
             return NO_ANSWER_REPLY
         return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows))
-    rows = [(_clean(r[0]),) for r in result if r[0] is not None and "/.well-known/genid/" not in r[0]]
+    rendered = (_render(r) for r in result if r[0] is not None)
+    rows = [(text,) for text in rendered if text is not None]
     if isinstance(intent, Lookup) and intent.count:
         return FACTUAL_ANSWER_PREFIX + str(len(rows))
     if not rows:
@@ -132,7 +156,12 @@ def _answer_once(engine: NlqEngine, question: str, any_case: bool = False) -> st
     intent = parse_question(question, engine.graph, engine.index, engine.lexicon, any_case)
     if intent is None:
         return NOT_UNDERSTOOD_REPLY
-    query = build_query(intent, engine.index.film_classes)
+    classes = engine.movie_classes
+    if isinstance(intent, Search) and (intent.sort or intent.years or intent.not_years):
+        # A film series has the date of its first film and no rating of its
+        # own, so date and rating questions only consider single films.
+        classes = engine.index.film_classes
+    query = build_query(intent, classes)
     logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
     result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
     return _to_reply(intent, result)

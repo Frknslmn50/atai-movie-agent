@@ -46,11 +46,12 @@ film class `wd:Q11424`.
   SPARQL/rdflib code, never through `nlq/`.
 - If the graph has no data for the question, "I couldn't find an answer to
   that." is the CORRECT reply. Do not flag it.
-- Answers are entity labels (a QID would also be accepted by the grader).
-  Dates must be `YYYY-MM-DD` with no time part.
+- Answers are entity labels followed by their QID, e.g. `Christopher Nolan
+  (Q25191)`; compare the labels. Dates must be `YYYY-MM-DD` with no time part.
 - The full answer set must be returned (up to 10 entities); compare as sets,
   ignore order. More than 10 results is a data-size matter, not a bug.
-- Flag a raw URL or QID in an answer (an unlabeled entity leaking out).
+- Flag a raw URL or a bare QID without a label in an answer (an unlabeled
+  entity leaking out; the course leaves those out).
 - Flag any answer slower than 3 seconds.
 
 ## Known gaps (already understood: do not re-report)

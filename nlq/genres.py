@@ -13,15 +13,19 @@ Which entity a phrase means is decided by priority:
 So the bare word "comedy" means `comedy film` (the film genre), not the
 separate, much smaller `comedy` entity, while the exact label always wins
 over a derived form of the *same text* from a lower priority.
+
+Queries include sub-genres (`P136/P279*`), so a "<x> film" genre is then
+replaced by the broader genre "<x>" when it is a subclass of it: `comedy film`
+is a subclass of `comedy`, and only `comedy` also covers "romantic comedy".
 """
 
 import re
 from collections import Counter
 
-from rdflib import Graph, URIRef
+from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
-from nlq.entities import build_film_classes, is_film
+from nlq.entities import SUBCLASS_OF, build_film_classes, is_film
 
 P_GENRE = URIRef("http://www.wikidata.org/prop/direct/P136")
 
@@ -64,6 +68,16 @@ def _norm(text: str) -> str:
     return re.sub(r"[\s\-]+", " ", text.lower()).strip()
 
 
+def _broader(graph: Graph, genre: URIRef, base: str) -> URIRef:
+    """The genre labelled `base` ("comedy") that `genre` ("comedy film") is a
+    subclass of, or `genre` itself if there is none."""
+    ancestors = set(graph.transitive_objects(genre, SUBCLASS_OF))
+    for candidate in graph.subjects(RDFS.label, Literal(base)):
+        if candidate != genre and candidate in ancestors:
+            return candidate
+    return genre
+
+
 class GenreIndex:
     """Genre phrases found in text, mapped to genre entities."""
 
@@ -96,6 +110,7 @@ class GenreIndex:
             text = _norm(str(label))
             if text.endswith(" film"):
                 base = text[: -len(" film")].strip()
+                genre = _broader(graph, genre, str(label)[: -len(" film")].strip())
                 self._add(text, _PRIORITY_FILM_LABEL, uses, genre)
                 self._add(text + "s", _PRIORITY_FILM_LABEL, uses, genre)
                 for noun in ("movie", "movies"):
