@@ -92,10 +92,26 @@ def _clean(value: object) -> str:
     return text
 
 
+def _render(row) -> str | None:
+    """One answer of a result row (answer, ..., answer node).
+
+    An entity is "Christopher Nolan (Q25191)": the course's grader matches
+    the label or the QID. A date or number is shown as is. An entity without
+    a label gives None, since the course's answers leave those out.
+    """
+    text = str(row[0])
+    if text.startswith(_UNLABELED):
+        return None
+    node = str(row[-1]) if len(row) > 1 else ""
+    if node.startswith(WD_ENTITY_PREFIX):
+        return f"{text} ({node[len(WD_ENTITY_PREFIX):]})"
+    return _clean(text)
+
+
 def _limit_with_ties(rows: list, limit: int) -> list[str]:
     """First `limit` distinct answers of a sorted result, plus any tied with the last.
 
-    `rows` are (answer, sort value) in sorted order. "Earliest film after
+    `rows` are (answer, sort value, film) in sorted order. "Earliest film after
     1990" has dozens of films sharing the year-only date 1991-01-01; all of
     them are correct answers, so none is dropped (up to MAX_ANSWERS).
     """
@@ -104,8 +120,8 @@ def _limit_with_ties(rows: list, limit: int) -> list[str]:
     for row in rows:
         if row[0] is None:
             continue
-        text, sort_value = _clean(row[0]), _clean(row[1])
-        if text in kept:
+        text, sort_value = _render(row), _clean(row[1])
+        if text is None or text in kept:
             continue
         if len(kept) >= limit and sort_value != boundary:
             break
@@ -127,7 +143,8 @@ def _to_reply(intent, result: QueryResult) -> str:
         if not rows:
             return NO_ANSWER_REPLY
         return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows))
-    rows = [(_clean(r[0]),) for r in result if r[0] is not None and not str(r[0]).startswith(_UNLABELED)]
+    rendered = (_render(r) for r in result if r[0] is not None)
+    rows = [(text,) for text in rendered if text is not None]
     if isinstance(intent, Lookup) and intent.count:
         return FACTUAL_ANSWER_PREFIX + str(len(rows))
     if not rows:

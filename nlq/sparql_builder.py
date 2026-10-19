@@ -25,7 +25,8 @@ def _relation(prop: URIRef) -> str:
 
 
 def build_query(intent: Intent, film_classes: frozenset[URIRef] = frozenset({FILM})) -> str:
-    """SPARQL for any intent. Answers bind `?answer` (first column).
+    """SPARQL for any intent. Answers bind `?answer` (first column) and the
+    answer node itself (last column), whose QID goes into the reply.
 
     `film_classes` are the classes that count as "a film" in searches (film
     and its subclasses: animated film, short film...; film series too, see
@@ -52,7 +53,7 @@ def _lookup(intent: Lookup) -> str:
         node = nxt
     body = "\n  ".join(patterns)
     return (
-        f"{_PREFIXES}SELECT DISTINCT ?answer WHERE {{\n  {body}\n"
+        f"{_PREFIXES}SELECT DISTINCT ?answer ?raw WHERE {{\n  {body}\n"
         "  OPTIONAL { ?raw rdfs:label ?label }\n"
         "  BIND(COALESCE(?label, ?raw) AS ?answer)\n}"
     )
@@ -100,7 +101,7 @@ def _search(intent: Search, film_classes: frozenset[URIRef]) -> str:
 
     if intent.count:
         return f"{_PREFIXES}SELECT (COUNT(DISTINCT ?s) AS ?answer) WHERE {{\n  {body}\n}}"
-    columns = "?answer ?sortval" if intent.sort else "?answer"
+    columns = "?answer ?sortval ?s" if intent.sort else "?answer ?s"
     return (
         f"{_PREFIXES}SELECT DISTINCT {columns} WHERE {{\n  {body}\n"
         "  ?s rdfs:label ?answer .\n"

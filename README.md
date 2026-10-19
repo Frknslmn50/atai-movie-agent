@@ -99,7 +99,7 @@ python main.py
 
 The bot starts loading the graph in the background and logs in to Speakeasy right away, so it is online within seconds. A question that arrives before the graph is ready waits up to 40 s and otherwise gets a "still loading" reply; if the graph cannot be loaded at all, questions get a reply saying so (the log has the reason). When the event stream fails or ends, or posting a reply is rejected because the session expired (HTTP 401), the bot logs in again automatically (with back-off) and then posts the reply that was rejected. Known gap: a connection that silently hangs without closing is not detected, because speakeasypy opens the event stream without a read timeout.
 
-Factual answers use the course's template, `The factual answer is: Jeong Seo-kyeong and Park Chan-wook`; yes/no questions get "Yes." / "No.".
+Factual answers use the course's template with each entity's QID, `The factual answer is: Jeong Seo-kyeong (Q29906055) and Park Chan-wook (Q315484)` (the auto-grader matches labels and QIDs; the Stage 1 log accepts `Jordan Peele (Q3371986)`); dates and numbers have no QID; yes/no questions get "Yes." / "No.".
 
 Answer rules from the course forum (19.10.2026): subclasses of film (animated, short, TV film...) and film series/trilogies count as movies (series are left out of date and rating questions, where they would stand in for their first film); a genre includes its sub-genres (`wdt:P136/wdt:P279*`, so "comedy" covers "romantic comedy"); entities without a label are left out.
 

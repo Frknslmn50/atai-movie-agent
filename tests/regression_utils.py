@@ -2,7 +2,9 @@
 
 Replies list several answers joined with commas and "and"; the order of
 answers does not matter, so replies are compared as sorted fragments. The
-"The factual answer is: " template prefix is ignored.
+"The factual answer is: " template prefix and the " (Q...)" after each
+entity are ignored, so two entities sharing a label (a film and a copy of it
+with another QID) compare as that label once.
 """
 
 import json
@@ -15,12 +17,13 @@ _PREFIX = "The factual answer is: "
 
 
 def _body(reply: str) -> str:
-    return reply[len(_PREFIX) :] if reply.startswith(_PREFIX) else reply
+    body = reply[len(_PREFIX) :] if reply.startswith(_PREFIX) else reply
+    return re.sub(r" \(Q\d+\)", "", body)
 
 
 def canon(reply: str) -> list[str]:
     """Order-insensitive form of a reply (sorted answer fragments)."""
-    return sorted(part.strip() for part in _SPLIT.split(_body(reply)) if part.strip())
+    return sorted({part.strip() for part in _SPLIT.split(_body(reply)) if part.strip()})
 
 
 def covers(reply: str, items: list[str]) -> bool:
@@ -29,7 +32,7 @@ def covers(reply: str, items: list[str]) -> bool:
     for item in sorted(items, key=len, reverse=True):
         if item not in rest:
             return False
-        rest = rest.replace(item, "", 1)
+        rest = rest.replace(item, "")
     return re.sub(r"\band\b|[,\s]", "", rest) == ""
 
 

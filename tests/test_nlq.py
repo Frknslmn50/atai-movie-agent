@@ -5,6 +5,8 @@ course's example questions and the Stage 1 grading questions (rephrased in
 natural language) against the real knowledge graph.
 """
 
+import re
+
 import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS, XSD
@@ -24,9 +26,11 @@ WDT = "http://www.wikidata.org/prop/direct/"
 
 
 def answer(engine: NlqEngine, question: str) -> str:
-    """The reply without the "The factual answer is: " template prefix, which
-    test_answers_use_the_course_template checks once."""
-    return full_answer(engine, question).removeprefix(FACTUAL_ANSWER_PREFIX)
+    """The reply without the "The factual answer is: " template prefix and
+    the " (Q...)" after each entity, which test_answers_use_the_course_template
+    checks once."""
+    reply = full_answer(engine, question).removeprefix(FACTUAL_ANSWER_PREFIX)
+    return re.sub(r" \(Q\d+\)", "", reply)
 
 
 def _e(qid: str) -> URIRef:
@@ -146,7 +150,7 @@ def test_forward_lookup(engine):
 
 def test_answers_use_the_course_template(engine):
     assert full_answer(engine, "Who directed Inception?") == (
-        "The factual answer is: Christopher Nolan"
+        "The factual answer is: Christopher Nolan (Q10)"
     )
     assert full_answer(engine, "How many movies did Christopher Nolan direct?") == (
         "The factual answer is: 3"
