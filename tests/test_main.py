@@ -1,15 +1,18 @@
-"""Tests for main.py's wiring: dataset lookup, message routing, and answering
-while the knowledge graph is still loading. No Speakeasy connection needed."""
+"""Tests for main.py's wiring: dataset lookup, message routing, answering
+while the knowledge graph is still loading, and the submission folder built by
+scripts/make_submission.py. No Speakeasy connection needed."""
 
 import os
 import threading
 
+import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
 from config.settings import find_data_dir
 from main import LOADING_REPLY, UNAVAILABLE_REPLY, DeferredHandler, build_handler
 from nlq.nlq import FACTUAL_ANSWER_PREFIX, build_engine
+from scripts import make_submission
 
 WD = "http://www.wikidata.org/entity/"
 WDT = "http://www.wikidata.org/prop/direct/"
@@ -78,3 +81,39 @@ def test_deferred_handler_says_so_when_loading_failed():
     deferred = DeferredHandler(wait_seconds=0.01)
     deferred.set_handler(None)
     assert deferred("hi", "room") == UNAVAILABLE_REPLY
+
+
+def test_submission_folder_has_the_course_layout_and_runs_from_additional_files(tmp_path):
+    target = tmp_path / "Project Submission 2"
+    target.mkdir()
+    (target / "README.md").write_text("course readme")
+    (target / "additional_files").mkdir()
+    (target / "additional_files" / "old_module.py").write_text("")
+
+    make_submission.build(str(target))
+    copied = make_submission.build(str(target))  # a rebuild replaces the first one
+
+    assert "main.py" in copied and "requirements.txt" in copied
+    for package in make_submission.PACKAGES:
+        assert (target / "additional_files" / package / "__init__.py").is_file()
+    assert (target / "README.md").read_text() == "course readme"
+    assert not (target / "additional_files" / "old_module.py").exists()
+    assert not any(part in p for p in copied for part in (".env", "__pycache__", "tests/", "scripts/"))
+    assert not make_submission.credentials_set(str(target / "main.py"))
+    result = make_submission.smoke_import(str(target))
+    assert result.returncode == 0, result.stderr
+
+
+def test_submission_refuses_a_folder_that_is_no_submission(tmp_path):
+    with pytest.raises(ValueError):
+        make_submission.build(str(tmp_path))
+    with pytest.raises(ValueError):
+        make_submission.build(str(tmp_path / "Project Submission 9"))
+
+
+def test_credentials_check_reads_the_constants(tmp_path):
+    path = tmp_path / "main.py"
+    path.write_text('BOT_USERNAME = "bot"\nBOT_PASSWORD = "secret"\n')
+    assert make_submission.credentials_set(str(path))
+    path.write_text('BOT_USERNAME = "bot"\nBOT_PASSWORD = ""\n')
+    assert not make_submission.credentials_set(str(path))

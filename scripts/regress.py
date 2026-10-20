@@ -15,6 +15,7 @@ Reports four lists:
 The baseline lives in logs/regress_baseline.json (git-ignored).
 """
 
+import gc
 import json
 import os
 import sys
@@ -22,6 +23,7 @@ import time
 
 from config.settings import Settings
 from kg.graph import load_graph
+from main import default_data_dir
 from nlq.nlq import answer, build_engine
 from tests.regression_utils import canon, covers, load_cases
 
@@ -31,8 +33,11 @@ SLOW_SECONDS = 3.0
 
 def main() -> None:
     cases = load_cases()
-    data_dir = os.getenv("DATA_DIR", "dataset")
+    data_dir = os.getenv("DATA_DIR") or default_data_dir()
     engine = build_engine(load_graph(Settings("", "", "", data_dir)))
+    # As in main.py: without this, a multi-second garbage collection over the
+    # graph's objects lands on one early question and shows up as SLOW.
+    gc.freeze()
 
     baseline = {}
     if os.path.exists(BASELINE_PATH):
