@@ -9,6 +9,10 @@
 \usepackage{url}
 \usepackage{tikz}
 \usetikzlibrary{positioning}
+\usepackage{enumitem}
+\setlist{topsep=2pt, itemsep=1pt}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{2.2ex plus 0.5ex minus 0.2ex}{1.2ex plus 0.2ex}
 \usepackage[
     left=3cm,
     right=3cm,
@@ -26,7 +30,7 @@
 \large \textit{PlatinumBouncingSanta}}
 
 \author{
-Furkan Salman (\textit{\fillin{user account}})
+Furkan Salman (\textit{h49})
 \and
 Tamer T\"urker (\textit{\fillin{user account}})
 }
@@ -37,29 +41,56 @@ Tamer T\"urker (\textit{\fillin{user account}})
 
 \section{Agent Overview and Capabilities}
 
-Our agent answers factual questions about movies over the provided knowledge graph (2.4 million triples in Wikidata format). It translates each question into a SPARQL query with a rule-based semantic parser, runs the query with RDFLib and verbalises the result with the course template, e.g.\ \emph{``The factual answer is: Jeong Seo-kyeong (Q29906055) and Park Chan-wook (Q315484)''}. Each entity is followed by its QID for the automatic grading; dates and numbers are printed as they are, and yes/no questions get ``Yes.''/``No.''.
+Our agent answers factual questions about movies over the provided knowledge graph (2.4 million triples in Wikidata format). It translates each question into a SPARQL query with a rule-based semantic parser, runs the query with RDFLib and verbalises the result with the course template, e.g.\ \emph{``The factual answer is: Jeong Seo-kyeong (Q29906055) and Park Chan-wook (Q315484)''}, with each entity's QID for the automatic grading.
 
-The parser handles forward and inverse single-hop questions for 35 relations (director, cast member, screenwriter, producer, composer, genre, release date, award received, country of origin, original language, MPAA rating, user rating and others), counting, superlatives over release date or rating (ties are kept), year and decade filters, genre phrases, two constraints at once (``films starring both X and Y'') and simple negation of a relation, a genre or a year (``\ldots{} but not write'', ``not released in the 2000s''). Mentions may be unquoted, misspelled, lowercase or in capitals. Plain SPARQL queries (Stage~1) are still executed directly. The median question of our test set is answered in 0.04\,s.
+The parser handles forward and inverse single-hop questions for 35 relations (director, cast, screenwriter, producer, composer, genre, release date, awards, country, language, MPAA rating, user rating and others), counting, superlatives over release date or rating (ties are kept), year and decade filters, genre phrases, two constraints at once (``films starring both X and Y'') and simple negation of a relation, a genre or a year (``\ldots{} but not write'', ``not released in the 2000s''). Mentions may be unquoted, misspelled, lowercase or in capitals. Plain SPARQL queries (Stage~1) are still executed directly. All 510 must-pass questions of our regression set (Section~4) are answered correctly, with a median of 0.04\,s. Known gaps: chatty openings (``Hey, quick question: \ldots''), one-word titles that are common words (``Star!'', ``Country''), misspelled genres and self-referring negation (``produced by Kubrick but not directed by him'').
 
 \section{Adopted Methods}
 
+We chose rules over a language model or a trained parser: the graded questions are single-hop over fixed relations, answers must be fast, exact (QIDs) and reproducible, and we have no training data. No language model or embeddings are used. Libraries: RDFLib\footnote{\url{https://github.com/RDFLib/rdflib}} (local SPARQL over \texttt{graph.nt}, as in the course tutorial), speakeasypy\footnote{\url{https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library}} (chat), python-dotenv\footnote{\url{https://github.com/theskumar/python-dotenv}} and pytest\footnote{\url{https://pytest.org}}.
+
 \begin{itemize}
-    \item \textbf{Intent and slot extraction.} Following the course's view of NLU as intent classification plus slot filling~\cite{ataiscript} and the keyword-to-ontology mapping of NLP-Reduce and Querix~\cite{kaufmann2010}, a hand-written lexicon maps phrasings (``directed by'', ``who composed'', ``came out'') to graph properties; the labels of all properties in the graph serve as extra, lower-priority cues. Modifiers (``how many'', ``earliest'', ``top 3'', ``in the 1990s'', ``not'') become counts, orderings, filters and negations. The result is one of three intents: \emph{Lookup} (a relation of one entity), \emph{Search} (the movies meeting a set of constraints) or \emph{Ask} (yes/no).
+    \item \textbf{Intent and slot extraction.} Following the course's view of NLU as intent classification plus slot filling~\cite{ataiscript} and the keyword-to-ontology mapping of NLP-Reduce and Querix~\cite{kaufmann2010}, a hand-written lexicon maps phrasings (``directed by'', ``who composed'', ``came out'') to graph properties, with all property labels in the graph as lower-priority cues. Modifiers (``how many'', ``earliest'', ``top 3'', ``in the 1990s'', ``not'') become counts, orderings, filters and negations. The result is one of three intents: \emph{Lookup} (a relation of one entity), \emph{Search} (the movies meeting a set of constraints) or \emph{Ask} (yes/no). Whether the head or the tail of a triple is asked for is decided from the graph (is the entity subject or object of the property?), not from the wording.
     \item \textbf{Title protection.} Quoted strings and capitalised word sequences that exactly match a label are masked before relation words are searched, so the title ``The Producers'' is not read as the producer relation.
-    \item \textbf{Entity linking.} All \texttt{rdfs:label} values are indexed after normalisation (case, accents, punctuation). A mention is linked by exact match, otherwise by fuzzy matching with RapidFuzz\footnote{\url{https://github.com/rapidfuzz/RapidFuzz}} (similarity ratio $\geq 86$ out of 100, or one edit including a transposition for short names, e.g.\ ``Pyscho''). Equally good candidates are ranked by whether they have the relation asked about and whether they are films.
-    \item \textbf{Genres and movies.} Genre phrases are matched against the closed set of \texttt{wdt:P136} values. Following the course forum, a genre includes its sub-genres (\texttt{wdt:P136/wdt:P279*}), and ``movies'' are all subclasses of film plus film series and trilogies.
-    \item \textbf{Libraries.} RDFLib\footnote{\url{https://github.com/RDFLib/rdflib}} loads the graph and runs the queries, speakeasypy\footnote{\url{https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library}} connects to Speakeasy, python-dotenv\footnote{\url{https://github.com/theskumar/python-dotenv}} reads local settings and pytest\footnote{\url{https://pytest.org}} runs the tests. No language model or embeddings are used in this stage.
+    \item \textbf{Entity linking.} All \texttt{rdfs:label} values are indexed after normalisation (case, accents, punctuation). A mention is linked by exact match, otherwise by fuzzy matching with RapidFuzz\footnote{\url{https://github.com/rapidfuzz/RapidFuzz}}, fast enough to scan all labels per question (ratio $\geq 86/100$, or one edit including a transposition for short names, e.g.\ ``Pyscho''). Equally good candidates are ranked by whether they have the relation asked about and whether they are films.
+    \item \textbf{Genres and movies.} Genre phrases match the \texttt{P136} values; as agreed on the forum, genres include sub-genres (\texttt{P279*}) and ``movies'' include film subclasses, series and trilogies.
 \end{itemize}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=1.3mm,
+    box/.style={draw, rounded corners, align=left, text width=6.7cm, inner sep=2.5pt, font=\footnotesize},
+    note/.style={align=left, text width=7.2cm, font=\footnotesize\itshape},
+    every edge/.style={draw, ->}
+]
+\node[box] (msg) {\textbf{Speakeasy message} (plain SPARQL $\to$ RDFLib)};
+\node[box, below=of msg] (norm) {\textbf{Normalisation}: strip prefix, all caps $\to$ lower};
+\node[box, below=of norm] (mask) {\textbf{Title masking}: quoted and exact-label titles};
+\node[box, below=of mask] (scan) {\textbf{Lexicon scan}: relations, genres, modifiers};
+\node[box, below=of scan] (link) {\textbf{Entity linking}: label index, then RapidFuzz};
+\node[box, below=of link] (intent) {\textbf{Intent}: Lookup / Search / Ask};
+\node[box, below=of intent] (sparql) {\textbf{SPARQL template + RDFLib}: 20\,s timeout};
+\node[box, below=of sparql] (reply) {\textbf{Verbalisation}: template, QIDs, ties kept};
+
+\path (msg) edge (norm) (norm) edge (mask) (mask) edge (scan) (scan) edge (link)
+      (link) edge (intent) (intent) edge (sparql) (sparql) edge (reply);
+
+\node[note, right=4mm of norm] {Which movies did James Camron direct \ldots?};
+\node[note, right=4mm of mask] {(no title to mask)};
+\node[note, right=4mm of scan] {direct $\to$ \texttt{P57}; not; dramas $\to$ drama film (\texttt{Q130232})};
+\node[note, right=4mm of link] {James Camron $\to$ James Cameron (\texttt{Q42574})};
+\node[note, right=4mm of intent] {Search: director \texttt{Q42574}, not genre \texttt{Q130232}, movies};
+\node[note, right=4mm of sparql] {query below, 2 rows};
+\node[note, right=4mm of reply] {T2-3D: Battle Across Time and True Lies (with QIDs)};
+\end{tikzpicture}
+\caption{Question-answering pipeline. Right: intermediate results for the example in Section~3.}
+\label{fig:pipeline}
+\end{figure}
 
 \section{Pipeline}
 
-Figure~\ref{fig:pipeline} shows the steps for the question ``\textit{Please answer this question with a factual approach: Which movies did James Camron direct that are not dramas?}''.
-\begin{enumerate}
-    \item The instruction prefix is removed. No quoted or capitalised title matches a label, so nothing is masked.
-    \item The lexicon finds the relation cue ``direct'' (\texttt{P57}, director), the negation ``not'' and the genre phrase ``dramas'' (drama film, \texttt{Q130232}).
-    \item The remaining mention ``James Camron'' has no exact label; fuzzy matching returns one candidate, James Cameron (\texttt{Q42574}).
-    \item This gives a \emph{Search} intent with the constraints director $=$ \texttt{Q42574} and \emph{not} genre $=$ \texttt{Q130232}, restricted to movies. The template produces the query below (abbreviated), which returns two rows.
-\end{enumerate}
+Figure~\ref{fig:pipeline} traces the question ``\textit{Please answer this question with a factual approach: Which movies did James Camron direct that are not dramas?}''. The lexicon finds the relation cue ``direct'' (\texttt{P57}), the negation ``not'' and the genre phrase ``dramas'' (drama film, \texttt{Q130232}). Fuzzy matching links ``James Camron'' to its only candidate, James Cameron (\texttt{Q42574}). The resulting \emph{Search} intent fills the template below (abbreviated), which returns two rows.
 \vspace{-0.6em}
 {\small
 \begin{verbatim}
@@ -71,58 +102,19 @@ SELECT DISTINCT ?answer ?s WHERE {
 \end{verbatim}
 }
 \vspace{-0.6em}
-The reply is \emph{``The factual answer is: T2-3D: Battle Across Time (Q728267) and True Lies (Q110397)''}. It is correct for the graph: seven of Cameron's nine movies are dramas, six tagged \emph{drama film} directly and \emph{Avatar} through its genre \emph{white savior film}, which Wikidata lists as a subclass of drama film. A human might not call Avatar a drama; with sub-genres included, answers inherit the quirks of the Wikidata genre hierarchy.
+The reply is \emph{``The factual answer is: T2-3D: Battle Across Time (Q728267) and True Lies (Q110397)''}. It is correct for the graph: seven of Cameron's nine movies are dramas, six tagged \emph{drama film} directly and \emph{Avatar} through its genre \emph{white savior film}, a Wikidata subclass of drama film. A human might not call Avatar a drama; with sub-genres, answers inherit Wikidata's quirks.
 
 \section{Improvements}
 
 \begin{itemize}
-    \item \textbf{A regression set guards every change.} 555 questions have answers computed directly from the graph, independently of the parser: 510 must keep their answers and 45 are known failures. A script replays all of them after each change and reports regressions, newly fixed cases and answers slower than 3\,s; 191 unit tests on small synthetic graphs and 545 tests on the real graph complement it. When we adopted the forum's rules, each of the 85 changed answers was traced to a film series, a sub-genre or a removed unlabeled entity (or a top-$N$ list reordered by one of these) before the expected answers were updated.
-    \item \textbf{Lowercase titles.} Titles were recognised by their capital letters, so in ``who directed the producers?'' the word ``producers'' became the producer relation. Lowercase questions are now first parsed with lowercase titles protected (unless the phrase is itself a genre or relation, e.g.\ ``science fiction''), then as before. On 291 films whose titles contain a relation or genre word, lowercase questions went from 254 to 284 correct answers; capitalised questions were unaffected (276).
-    \item \textbf{Startup within 3 minutes.} Parsing \texttt{graph.nt} takes 1.5--4 minutes. The bot now logs in at once and loads the graph in the background from a pickled cache (about 20--60\,s); questions that arrive earlier wait up to 40\,s. The credentials are defined in \texttt{main.py}, as requested after Stage~1.
+    \item \textbf{A regression set guards every change.} 555 questions have answers computed directly from the graph, independently of the parser; 510 must keep their answers and 45 are open cases. A script replays them after each change and flags regressions, fixes and answers slower than 3\,s; the final version has neither regressions nor slow answers. Each of the 85 answers changed by the forum's rules was first traced to a film series, sub-genre or dropped unlabeled entity.
+    \item \textbf{Lowercase titles.} Titles were recognised by their capitals, so in ``who directed the producers?'' the word ``producers'' became the producer relation. Lowercase questions are now parsed first with lowercase titles protected (except genre or relation phrases like ``science fiction''). On 291 such titles, lowercase questions went from 254 to 284 correct; capitalised ones stayed at 276.
+    \item \textbf{Startup within 3 minutes.} Parsing \texttt{graph.nt} takes 1.5--4 minutes, so the bot logs in at once and loads a pickled graph (20--60\,s) in the background; earlier questions wait up to 40\,s.
 \end{itemize}
 
 \section{Additional Features}
 
-\begin{itemize}
-    \item \textbf{Robust connection.} If the event stream fails or posting a reply is rejected because the session expired, the bot logs in again with back-off and then sends the pending reply. Every handler is wrapped, so bad input gets a friendly reply instead of a crash.
-    \item \textbf{Developer tools.} An interactive tester logs every question and answer and lets us flag wrong answers; the regression report lists changed answers for manual review.
-\end{itemize}
-
-\clearpage
-
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[
-    node distance=3.5mm,
-    box/.style={draw, rounded corners, align=left, text width=5.4cm, inner sep=4pt, font=\small},
-    note/.style={align=left, text width=6.6cm, font=\footnotesize\itshape},
-    every edge/.style={draw, ->}
-]
-\node[box] (msg) {\textbf{Speakeasy message}\\SPARQL queries go straight to RDFLib};
-\node[box, below=of msg] (norm) {\textbf{Normalisation}\\strip ``Please answer \ldots:'', all caps $\to$ lowercase};
-\node[box, below=of norm] (mask) {\textbf{Title masking}\\quoted and exact-label titles $\to$ placeholders};
-\node[box, below=of mask] (scan) {\textbf{Lexicon scan}\\relation cues, genre phrases, count, sort, year, negation};
-\node[box, below=of scan] (link) {\textbf{Entity linking}\\exact label index, RapidFuzz, ranking by relation};
-\node[box, below=of link] (intent) {\textbf{Intent}\\Lookup / Search / Ask};
-\node[box, below=of intent] (sparql) {\textbf{SPARQL template + RDFLib}\\sub-genres via \texttt{P279*}, movie classes, 20\,s timeout};
-\node[box, below=of sparql] (reply) {\textbf{Verbalisation}\\template, QIDs, ties kept, at most 15 answers};
-
-\path (msg) edge (norm) (norm) edge (mask) (mask) edge (scan) (scan) edge (link)
-      (link) edge (intent) (intent) edge (sparql) (sparql) edge (reply);
-
-\node[note, right=5mm of norm] {Which movies did James Camron direct that are not dramas?};
-\node[note, right=5mm of mask] {(no title to mask)};
-\node[note, right=5mm of scan] {direct $\to$ \texttt{P57}; not; dramas $\to$ drama film (\texttt{Q130232})};
-\node[note, right=5mm of link] {James Camron $\to$ James Cameron (\texttt{Q42574})};
-\node[note, right=5mm of intent] {Search: director $=$ \texttt{Q42574}, not genre $=$ \texttt{Q130232}, movies only};
-\node[note, right=5mm of sparql] {2 rows};
-\node[note, right=5mm of reply] {The factual answer is: T2-3D: Battle Across Time (Q728267) and True Lies (Q110397)};
-
-\node[box, below=7mm of reply, text width=12.4cm] (startup) {\textbf{Startup:} the bot logs in at once; the graph (2.4M triples) is loaded in the background from a pickled cache; questions that arrive before it is ready wait up to 40\,s.};
-\end{tikzpicture}
-\caption{Question-answering pipeline. Right: intermediate results for the example in Section~3.}
-\label{fig:pipeline}
-\end{figure}
+\textbf{Robust connection.} If the stream fails or the session expires, the bot logs in again with back-off.
 
 \bibliographystyle{abbrv}
 \bibliography{references}
