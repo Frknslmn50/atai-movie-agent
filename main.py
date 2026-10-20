@@ -9,17 +9,25 @@ Run with: `python main.py`
 import gc
 import logging
 import os
+import sys
 import threading
 import time
 
-from bot.connection import SpeakeasyConnection
-from bot.message_loop import MessageHandler, listen_forever
-from config.settings import find_data_dir, load_settings
-from kg.graph import GRAPH_FILENAME, load_graph
-from kg.sparql import NOT_SPARQL_REPLY
-from kg.sparql import answer as answer_sparql
-from nlq.nlq import answer as answer_question
-from nlq.nlq import build_engine
+# In the course's submission layout ("Project Submission 2/") our packages
+# live in additional_files/ next to this file; in the repo that folder doesn't
+# exist and nothing changes. See scripts/make_submission.py.
+_ADDITIONAL_FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "additional_files")
+if os.path.isdir(_ADDITIONAL_FILES):
+    sys.path.insert(0, _ADDITIONAL_FILES)
+
+from bot.connection import SpeakeasyConnection  # noqa: E402
+from bot.message_loop import MessageHandler, listen_forever  # noqa: E402
+from config.settings import find_data_dir, load_settings  # noqa: E402
+from kg.graph import GRAPH_FILENAME, load_graph  # noqa: E402
+from kg.sparql import NOT_SPARQL_REPLY  # noqa: E402
+from kg.sparql import answer as answer_sparql  # noqa: E402
+from nlq.nlq import answer as answer_question  # noqa: E402
+from nlq.nlq import build_engine  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

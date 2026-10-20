@@ -103,6 +103,17 @@ Factual answers use the course's template with each entity's QID, `The factual a
 
 Answer rules from the course forum (19.10.2026): subclasses of film (animated, short, TV film...) and film series/trilogies count as movies (series are left out of date and rating questions, where they would stand in for their first film); a genre includes its sub-genres (`wdt:P136/wdt:P279*`, so "comedy" covers "romantic comedy"); entities without a label are left out.
 
+## Submitting
+
+The course runs `main.py` from `/files/Project Submission <N>/` in our Nuvolos workspace with the base Python, and expects our other code in `additional_files/` (see the README in that folder). `main.py` adds `additional_files/` to the import path when that folder exists, so the same file runs in the repo and in the submission. Build the folder on Nuvolos, from the clone whose `main.py` holds the credentials:
+
+```bash
+cd /files/atai-movie-agent
+/opt/conda/bin/python -m scripts.make_submission "/files/Project Submission 2"
+```
+
+This copies `main.py`, `requirements.txt` and `bot/ config/ kg/ nlq/` (into `additional_files/`, replacing an earlier copy), says whether the credentials are set (never what they are), lists a missing `report.pdf` / `presentation.pdf` (add those by hand), and imports `main` from the folder as a check. Rerun it after any code change. Then test the submission itself with `cd "/files/Project Submission 2" && /opt/conda/bin/python main.py`, and stop it again (`pgrep -af main.py` must show nothing), so that two bots don't answer during the evaluation.
+
 ## Testing the question answering by hand
 
 Run these from the repo root (they load the graph through the cache above, ~15 s):
