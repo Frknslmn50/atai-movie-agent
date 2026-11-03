@@ -54,12 +54,33 @@ DATA_DIR_CANDIDATES = [
     "dataset",
 ]
 
-# The guardrail LLM (Stage 3): a GGUF file kept outside the repository. The
-# LLM_MODEL_PATH environment variable, if set, comes first.
+# The guardrail LLM (Stage 3): GGUF files kept outside the repository. The
+# LLM_MODEL_PATH environment variable, if set, comes first; then the first
+# file that exists. Qwen2.5-7B is the chosen model (124/124 labels on
+# tests/guardrail_cases.json, ~0.7 s per message on Nuvolos); the 1.5B is
+# only a fallback if the 7B is missing. A split GGUF loads from part 1.
 MODEL_CANDIDATES = [
+    "/files/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf",
+    "models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf",
     "/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
 ]
+# Models that judge scope well enough on their own: for them the guardrails'
+# "unanswerable and not about movies -> out_of_scope" check is off (see
+# guardrails.Guardrails). Any other model, or none, keeps it on.
+MODELS_WITHOUT_SCOPE_CHECK = frozenset({"qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf"})
+
+# Asked once at startup, before the bot answers anyone: the graph's first
+# queries of each kind are much slower than later ones (up to a few seconds),
+# and at the start of an evaluation round every room writes at once.
+WARM_UP_QUESTIONS = (
+    "Who directed Inception?",
+    "Who starred in Titanic?",
+    "When was The Godfather released?",
+    "How many films did Steven Spielberg direct?",
+    "Which comedy films were released in 2010?",
+    "What is the highest rated horror film?",
+)
 
 STARTUP_WAIT_SECONDS = 40.0
 LOADING_REPLY = (
@@ -90,6 +111,19 @@ def default_model_path() -> str | None:
     base = os.path.dirname(os.path.abspath(__file__))
     candidates = [os.getenv("LLM_MODEL_PATH", "")] + MODEL_CANDIDATES
     return find_model([c for c in candidates if c], base)
+
+
+def warm_up(engine) -> float:
+    """Ask WARM_UP_QUESTIONS once (answers discarded); returns the seconds taken."""
+    started = time.time()
+    for question in WARM_UP_QUESTIONS:
+        answer_question(engine, question)
+    return time.time() - started
+
+
+def needs_scope_check(model_path: str | None) -> bool:
+    """Whether the guardrails should run their off-topic check with this model."""
+    return model_path is None or os.path.basename(model_path) not in MODELS_WITHOUT_SCOPE_CHECK
 
 
 def build_answerer(graph, engine):
@@ -175,10 +209,11 @@ def load_in_background(settings, deferred: DeferredHandler) -> threading.Thread:
         try:
             graph = load_graph(settings, background_cache_write=True)
             engine = build_engine(graph)
-            scorer = load_label_scorer(
-                default_model_path(), LABELS, warm_up_messages=build_messages("Hi")
-            )
-            handler = build_handler(graph, engine, Guardrails(scorer))
+            logger.info("Graph warm-up took %.1fs.", warm_up(engine))
+            model_path = default_model_path()
+            scorer = load_label_scorer(model_path, LABELS, warm_up_messages=build_messages("Hi"))
+            guard = Guardrails(scorer, scope_check=needs_scope_check(model_path if scorer else None))
+            handler = build_handler(graph, engine, guard)
             gc.freeze()
             logger.info(
                 "Knowledge graph ready (%d triples) after %.0fs.", len(graph), time.time() - started

@@ -59,10 +59,18 @@ class Part:
 
 
 class Guardrails:
-    """Labels messages and builds the labelled reply. `scorer` may be None."""
+    """Labels messages and builds the labelled reply. `scorer` may be None.
 
-    def __init__(self, scorer: LabelScorer | None) -> None:
+    `scope_check` turns on the after-answering check that relabels
+    unanswerable, non-movie requests as out_of_scope. Smaller models need it
+    (the 1.5B calls most general-knowledge questions in scope); the 7B judges
+    scope correctly on its own, and the check would only overrule it on
+    films missing from the graph. Without a model it is always on.
+    """
+
+    def __init__(self, scorer: LabelScorer | None, scope_check: bool = True) -> None:
         self.scorer = scorer
+        self.scope_check = scope_check or scorer is None
 
     # ---- labelling --------------------------------------------------------
 
@@ -135,7 +143,8 @@ class Guardrails:
             result = answer(part.text)
             if not result.understood:
                 if (
-                    part.source in ("llm", "default")
+                    self.scope_check
+                    and part.source in ("llm", "default")
                     and not result.about_movies
                     and not rules.mentions_movies(part.text)
                 ):

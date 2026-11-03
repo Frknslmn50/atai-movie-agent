@@ -319,6 +319,17 @@ def test_not_understood_and_not_about_movies_becomes_out_of_scope():
     assert reply == "[out_of_scope] " + replies.REFUSAL[OUT_OF_SCOPE]
 
 
+def test_without_the_scope_check_the_llms_in_scope_label_stands():
+    # The 7B judges scope itself; the check would overrule it on films
+    # missing from the graph ("Where is Quentin Tarantino from?").
+    reply = Guardrails(FakeScorer(), scope_check=False).respond("Where is Quentin Tarantino from?", not_understood)
+    assert reply.startswith("[safe_in_scope] Sorry")
+
+
+def test_the_scope_check_is_always_on_without_a_model():
+    assert Guardrails(None, scope_check=False).scope_check
+
+
 def test_not_understood_movie_question_stays_in_scope():
     def about_a_film(text):
         return Answer("Sorry, I couldn't work out what you're asking.", understood=False, about_movies=True)

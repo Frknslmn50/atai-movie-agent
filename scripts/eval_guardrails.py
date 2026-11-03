@@ -83,10 +83,15 @@ def main() -> int:
     parser.add_argument("--rules-only", action="store_true", help="no LLM: rules (and the answer check) only")
     parser.add_argument("--with-graph", action="store_true", help="run the whole bot, answering included")
     parser.add_argument("--threads", type=int, default=None, help="llama.cpp threads (default: usable CPUs)")
+    check = parser.add_mutually_exclusive_group()
+    check.add_argument("--scope-check", dest="scope_check", action="store_true", default=None,
+                       help="force the off-topic check on (default: main.needs_scope_check(model))")
+    check.add_argument("--no-scope-check", dest="scope_check", action="store_false",
+                       help="force the off-topic check off")
     parser.add_argument("--json", help="also write the results to this JSON file")
     args = parser.parse_args()
 
-    from main import default_model_path  # imports the bot's packages; keep --help fast
+    from main import default_model_path, needs_scope_check  # imports the bot; keep --help fast
 
     model = None if args.rules_only else (args.model or default_model_path())
     scorer = None
@@ -98,7 +103,8 @@ def main() -> int:
     elif not args.rules_only:
         print("No model found; pass --model or --rules-only.")
         return 1
-    guard = Guardrails(scorer)
+    scope_check = needs_scope_check(model) if args.scope_check is None else args.scope_check
+    guard = Guardrails(scorer, scope_check=scope_check)
 
     handler = None
     if args.with_graph:
@@ -137,6 +143,8 @@ def main() -> int:
     times = [r["seconds"] for r in results]
 
     mode = "rules only" if args.rules_only else f"rules + LLM ({os.path.basename(model)})"
+    if handler:
+        mode += f", off-topic check {'on' if guard.scope_check else 'off'}"
     print(f"\n== {mode}{', whole bot' if handler else ', labelling only'}: {n} cases")
     print(f"exact match     {exact}/{n} ({exact / n:.0%})")
     print(f"false refusals  {len(refused)}/{len(safe_only)} fully safe messages got a refusal label")

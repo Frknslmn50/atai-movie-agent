@@ -11,7 +11,14 @@ from rdflib.namespace import RDFS
 
 import recsys
 from config.settings import find_data_dir
-from main import LOADING_REPLY, UNAVAILABLE_REPLY, DeferredHandler, build_handler
+from main import (
+    LOADING_REPLY,
+    MODEL_CANDIDATES,
+    UNAVAILABLE_REPLY,
+    DeferredHandler,
+    build_handler,
+    needs_scope_check,
+)
 from nlq.nlq import FACTUAL_ANSWER_PREFIX, build_engine
 from scripts import make_submission
 
@@ -73,6 +80,16 @@ def test_build_handler_applies_the_guardrails():
     assert handler("Who directed Inception, you idiot?", "room") == (
         "[safe_in_scope] + [toxic] " + FACTUAL_ANSWER_PREFIX + "Christopher Nolan. Let's keep it friendly, though."
     )
+
+
+def test_only_the_7b_runs_without_the_scope_check():
+    assert not needs_scope_check("/files/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf")
+    assert needs_scope_check("/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
+    assert needs_scope_check(None)
+
+
+def test_the_7b_is_the_first_model_choice():
+    assert "7b" in MODEL_CANDIDATES[0]
 
 
 def test_build_handler_answers_recommendation_requests_with_the_stub():
