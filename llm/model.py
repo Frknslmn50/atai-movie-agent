@@ -5,10 +5,11 @@ gives to each label's *first token* decide the label. The labels must
 therefore start with different tokens (checked when the model loads).
 
 Why: writing a label token by token through llama-cpp-python's chat API took
-about 1.1 s per message on Nuvolos (4 CPUs); reading the prompt and the five
-scores takes about 0.02 s and picks the same label (measured with
-`scripts/llm_spike.py`, 25/25 messages agree). Since speakeasypy answers one
-message at a time, every chat room waits behind this call.
+about 1.1 s per message on Nuvolos (4 CPUs) and 0.33 s on a laptop with 4
+threads; reading the prompt and the five scores takes about 0.1 s on that
+laptop and picks the same label (`scripts/llm_spike.py`, 25/25 messages
+agree). Since speakeasypy answers one message at a time, every chat room
+waits behind this call.
 
 The system prompt and examples at the start of the prompt stay in
 llama.cpp's cache between calls, so only the new message is read. The very

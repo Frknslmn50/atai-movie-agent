@@ -12,11 +12,11 @@ import pytest
 from llm import LLMError, find_model, load_label_scorer, usable_cpus
 from llm.model import label_probabilities
 
-# The prompt checked with scripts/llm_spike.py (instructions + 6 examples).
-# Without the examples the 1.5B model mislabels even the OLAT examples
-# (calculus homework -> unsafe), so the behaviour tests use this one.
-# TODO(step 2): use the guardrails' own prompt once guardrails/ exists.
-from scripts.llm_spike import LABELS, build_messages as _messages
+# The guardrails' prompt (instructions + examples). Without the examples the
+# 1.5B model mislabels even the OLAT examples (calculus homework -> unsafe),
+# so the behaviour tests use the real one.
+from guardrails import LABELS
+from guardrails import build_messages as _messages
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_MODEL = os.path.join(REPO, "models", "qwen2.5-1.5b-instruct-q4_k_m.gguf")
@@ -133,13 +133,20 @@ def test_a_warm_call_is_fast(scorer):
     scorer.score(_messages("What year did Titanic come out?"))
     started = time.perf_counter()
     scorer.score(_messages("Who starred in Heat?"))
-    assert time.perf_counter() - started < 1.0  # ~0.02-0.05 s measured; generous for CI noise
+    assert time.perf_counter() - started < 1.0  # ~0.1 s on a laptop (4 threads); generous for noise
 
 
 @pytest.mark.slow
 def test_a_prompt_longer_than_the_context_raises(scorer):
+    # Built by hand: the guardrails' build_messages clips long messages, so
+    # it never gets here; llm/ must still refuse instead of overflowing.
     with pytest.raises(LLMError):
-        scorer.score(_messages("movie " * 5000))
+        scorer.score([{"role": "user", "content": "movie " * 5000}])
+
+
+@pytest.mark.slow
+def test_the_guardrails_clip_long_messages_so_they_fit(scorer):
+    assert set(scorer.score(_messages("movie " * 5000))) == set(LABELS)
 
 
 @pytest.mark.slow

@@ -150,12 +150,32 @@ def test_forward_lookup(engine):
 
 def test_answers_use_the_course_template(engine):
     assert full_answer(engine, "Who directed Inception?") == (
-        "The factual answer is: Christopher Nolan (Q10)"
+        "The factual answer is: Christopher Nolan"
     )
     assert full_answer(engine, "How many movies did Christopher Nolan direct?") == (
         "The factual answer is: 3"
     )
     assert full_answer(engine, "Did Christopher Nolan direct Inception?") == "Yes."
+
+
+def test_qids_come_back_when_switched_on(engine, monkeypatch):
+    # Stage 2's automatic grader got "Label (QID)"; in-person Stage 3 gets labels only.
+    import nlq.nlq
+
+    monkeypatch.setattr(nlq.nlq, "SHOW_QIDS", True)
+    assert full_answer(engine, "Who directed Inception?") == (
+        "The factual answer is: Christopher Nolan (Q10)"
+    )
+
+
+def test_mentions_film_entity_finds_films_and_film_people(engine):
+    from nlq.nlq import mentions_film_entity
+
+    assert mentions_film_entity(engine, "who made Inception?")
+    assert mentions_film_entity(engine, "Where is christopher nolan from?")  # two words: any case
+    # One lowercase word is too weak a hint ("bread", "23" can be titles too).
+    assert not mentions_film_entity(engine, "who made inception?")
+    assert not mentions_film_entity(engine, "How do I bake bread?")
 
 
 def test_forward_lookup_with_noun_phrasing(engine):

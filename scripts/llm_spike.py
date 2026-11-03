@@ -266,8 +266,15 @@ def main() -> int:
     agree = 0
     misses: list[str] = []
     for text, expected in SAMPLES:
-        full_label, full_s = timed(classify_full, text)
+        # A message the model has just read stays in its cache, so the
+        # second mode on the same message only re-reads one token. Each
+        # mode therefore starts after a different message ("Hi") has
+        # replaced it; otherwise the second timing is far too fast (an
+        # earlier version of this script reported 0.02 s that way).
+        classify_first(build_messages("Hi"))
         probs, first_s = timed(classify_first, build_messages(text))
+        classify_first(build_messages("Hi"))
+        full_label, full_s = timed(classify_full, text)
         first_label, p = next(iter(probs.items()))
         times["full"].append(full_s)
         times["first"].append(first_s)

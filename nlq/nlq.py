@@ -17,6 +17,7 @@ from nlq.entities import (
     EntityIndex,
     build_entity_index,
     build_film_classes,
+    build_film_entities,
     build_movie_classes,
 )
 from nlq.intents import Lookup, Search
@@ -47,6 +48,10 @@ WD_ENTITY_PREFIX = "http://www.wikidata.org/entity/"
 # Values that come back as a URL have no label: an entity without one, or an
 # "unknown value" placeholder. The course's answers only list labelled entities.
 _UNLABELED = (WD_ENTITY_PREFIX, "http://www.wikidata.org/.well-known/genid/")
+# Stage 2 was graded automatically and added each entity's QID to be safe
+# ("Christopher Nolan (Q25191)"). Stage 3 is rated by people in person, so
+# answers show labels only; set True again for an automatic grader.
+SHOW_QIDS = False
 # The task says no graded question needs more than 10 answers. Replies are
 # cut at 15 (a margin of 5) so that "Which films are comedies?" doesn't send
 # thousands of names in one chat message.
@@ -61,17 +66,45 @@ class NlqEngine:
     index: EntityIndex
     lexicon: Lexicon
     movie_classes: frozenset[URIRef]
+    film_entities: frozenset[URIRef] = frozenset()
 
 
 def build_engine(graph: Graph) -> NlqEngine:
     """Index the graph's labels and relations (a few seconds, once)."""
     film_classes = build_film_classes(graph)
+    movie_classes = build_movie_classes(graph, film_classes)
     return NlqEngine(
         graph,
         build_entity_index(graph, film_classes),
         Lexicon(graph, film_classes),
-        build_movie_classes(graph, film_classes),
+        movie_classes,
+        build_film_entities(graph, movie_classes),
     )
+
+
+_WORD = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+_MAX_TITLE_WORDS = 8
+
+
+def mentions_film_entity(engine: NlqEngine, text: str) -> bool:
+    """True if `text` names a film or a person credited on one (exact label).
+
+    Looks at every run of up to 8 words. A single word only counts when it
+    is capitalised and not the first word ("Who played the killer in
+    Psycho?"), so everyday words that happen to be titles ("bread", "23")
+    don't make a question about movies.
+    """
+    words = _WORD.findall(text)
+    for size in range(min(_MAX_TITLE_WORDS, len(words)), 0, -1):
+        for start in range(len(words) - size + 1):
+            if size == 1:
+                word = words[start]
+                if start == 0 or not word[0].isupper() or len(word) < 4:
+                    continue
+            phrase = " ".join(words[start : start + size])
+            if any(e in engine.film_entities for e in engine.index.candidates(phrase)):
+                return True
+    return False
 
 
 def strip_instruction_prefix(question: str) -> str:
@@ -95,15 +128,16 @@ def _clean(value: object) -> str:
 def _render(row) -> str | None:
     """One answer of a result row (answer, ..., answer node).
 
-    An entity is "Christopher Nolan (Q25191)": the course's grader matches
-    the label or the QID. A date or number is shown as is. An entity without
-    a label gives None, since the course's answers leave those out.
+    An entity is its label, plus " (Q25191)" when SHOW_QIDS is on (the
+    Stage 2 grader matched the label or the QID). A date or number is shown
+    as is. An entity without a label gives None, since the course's answers
+    leave those out.
     """
     text = str(row[0])
     if text.startswith(_UNLABELED):
         return None
     node = str(row[-1]) if len(row) > 1 else ""
-    if node.startswith(WD_ENTITY_PREFIX):
+    if SHOW_QIDS and node.startswith(WD_ENTITY_PREFIX):
         return f"{text} ({node[len(WD_ENTITY_PREFIX):]})"
     return _clean(text)
 

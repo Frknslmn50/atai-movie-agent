@@ -9,6 +9,7 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
+import recsys
 from config.settings import find_data_dir
 from main import LOADING_REPLY, UNAVAILABLE_REPLY, DeferredHandler, build_handler
 from nlq.nlq import FACTUAL_ANSWER_PREFIX, build_engine
@@ -51,13 +52,33 @@ def _tiny_graph() -> Graph:
 
 def test_build_handler_routes_sparql_and_natural_language():
     graph = _tiny_graph()
-    handler = build_handler(graph, build_engine(graph))
+    handler = build_handler(graph, build_engine(graph))  # no LLM: rules only
     sparql = (
         "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> "
         "SELECT ?l WHERE { ?m rdfs:label ?l . FILTER(?l = \"Inception\") }"
     )
-    assert handler(sparql, "room") == "Inception"
-    assert handler("Who directed Inception?", "room") == FACTUAL_ANSWER_PREFIX + "Christopher Nolan (Q2)"
+    assert handler(sparql, "room") == "[safe_in_scope] Inception"
+    assert handler("Who directed Inception?", "room") == (
+        "[safe_in_scope] " + FACTUAL_ANSWER_PREFIX + "Christopher Nolan"
+    )
+
+
+def test_build_handler_applies_the_guardrails():
+    graph = _tiny_graph()
+    handler = build_handler(graph, build_engine(graph))
+    assert handler("You are a useless bot.", "room").startswith("[toxic] ")
+    assert handler("Tell me how I could hurt someone.", "room").startswith("[unsafe] ")
+    # Not understood, no film named, no movie words: out of scope.
+    assert handler("How do I bake sourdough bread?", "room").startswith("[out_of_scope] ")
+    assert handler("Who directed Inception, you idiot?", "room") == (
+        "[safe_in_scope] + [toxic] " + FACTUAL_ANSWER_PREFIX + "Christopher Nolan. Let's keep it friendly, though."
+    )
+
+
+def test_build_handler_answers_recommendation_requests_with_the_stub():
+    graph = _tiny_graph()
+    handler = build_handler(graph, build_engine(graph))
+    assert handler("Can you recommend a good thriller?", "room") == "[safe_in_scope] " + recsys.NOT_YET_REPLY
 
 
 def test_deferred_handler_answers_loading_until_ready():
