@@ -17,3 +17,11 @@ rdflib==7.6.0
 
 # Typo-tolerant entity linking against the graph's rdfs:label values (Stage 2).
 rapidfuzz==3.14.6
+
+# Local open-weight LLM for the Stage 3 guardrails (llm/): runs the GGUF
+# model with llama.cpp on the CPU. The project's own index has prebuilt CPU
+# wheels (on Nuvolos the py3-none manylinux wheel works with Python 3.13);
+# --only-binary stops pip from compiling llama.cpp if no wheel matches.
+--extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+--only-binary=llama-cpp-python
+llama-cpp-python==0.3.36

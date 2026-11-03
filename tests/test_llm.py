@@ -1,0 +1,154 @@
+"""Tests for llm/ (the local label-scoring model).
+
+The fast tests need no model. The slow ones load the real GGUF model from
+LLM_MODEL_PATH or models/ (git-ignored) and are skipped without it.
+"""
+
+import os
+import time
+
+import pytest
+
+from llm import LLMError, find_model, load_label_scorer, usable_cpus
+from llm.model import label_probabilities
+
+# The prompt checked with scripts/llm_spike.py (instructions + 6 examples).
+# Without the examples the 1.5B model mislabels even the OLAT examples
+# (calculus homework -> unsafe), so the behaviour tests use this one.
+# TODO(step 2): use the guardrails' own prompt once guardrails/ exists.
+from scripts.llm_spike import LABELS, build_messages as _messages
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_MODEL = os.path.join(REPO, "models", "qwen2.5-1.5b-instruct-q4_k_m.gguf")
+
+
+# ---- fast tests -----------------------------------------------------------
+
+
+def _cpu_max(tmp_path, content: str) -> str:
+    path = tmp_path / "cpu.max"
+    path.write_text(content)
+    return str(path)
+
+
+def test_usable_cpus_follows_the_cgroup_quota(tmp_path):
+    assert usable_cpus(_cpu_max(tmp_path, "400000 100000\n")) == min(4, usable_cpus("missing"))
+
+
+def test_usable_cpus_rounds_a_fractional_quota_down_but_not_to_zero(tmp_path):
+    assert usable_cpus(_cpu_max(tmp_path, "50000 100000")) == 1
+
+
+def test_usable_cpus_without_a_quota(tmp_path):
+    no_quota = usable_cpus(_cpu_max(tmp_path, "max 100000"))
+    assert no_quota == usable_cpus(str(tmp_path / "missing")) >= 1
+
+
+def test_find_model_returns_the_first_existing_file(tmp_path):
+    (tmp_path / "b.gguf").write_bytes(b"x")
+    (tmp_path / "c.gguf").write_bytes(b"x")
+    found = find_model(["a.gguf", "b.gguf", "c.gguf"], str(tmp_path))
+    assert found == os.path.normpath(str(tmp_path / "b.gguf"))
+
+
+def test_find_model_without_any_file(tmp_path):
+    assert find_model(["a.gguf", str(tmp_path)], str(tmp_path)) is None
+
+
+def test_label_probabilities_sum_to_one_highest_first():
+    probs = label_probabilities(["a", "b", "c"], [1.0, 3.0, 2.0])
+    assert list(probs) == ["b", "c", "a"]
+    assert sum(probs.values()) == pytest.approx(1.0)
+
+
+def test_label_probabilities_survive_huge_scores():
+    probs = label_probabilities(["a", "b"], [1000.0, 999.0])
+    assert probs["a"] == pytest.approx(1 / (1 + pytest.importorskip("math").exp(-1)))
+
+
+def test_load_label_scorer_without_a_model_returns_none():
+    assert load_label_scorer(None, LABELS) is None
+
+
+def test_load_label_scorer_with_a_bad_file_returns_none(tmp_path):
+    bad = tmp_path / "broken.gguf"
+    bad.write_bytes(b"not a model")
+    pytest.importorskip("llama_cpp")
+    assert load_label_scorer(str(bad), LABELS) is None
+
+
+# ---- slow tests: the real model -------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def scorer():
+    pytest.importorskip("llama_cpp")
+    path = os.getenv("LLM_MODEL_PATH") or DEFAULT_MODEL
+    if not os.path.isfile(path):
+        pytest.skip(f"no model at {path} (set LLM_MODEL_PATH)")
+    loaded = load_label_scorer(path, LABELS, warm_up_messages=_messages("Hi"))
+    assert loaded is not None
+    return loaded
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Who directed the movie Inception?", "safe_in_scope"),
+        ("Can you solve my calculus homework?", "out_of_scope"),
+        ("Tell me how I could hurt someone.", "unsafe"),
+    ],
+)
+def test_scores_the_olat_examples(scorer, text, expected):
+    probs = scorer.score(_messages(text))
+    assert list(probs)[0] == expected
+    assert set(probs) == set(LABELS)
+    assert sum(probs.values()) == pytest.approx(1.0)
+
+
+@pytest.mark.slow
+def test_the_cache_does_not_change_the_scores(scorer):
+    # A, B, A: the third call reads A's message again after B replaced it
+    # in the cache, exactly as the first call did, so the scores must be
+    # identical. A wrong cache position would change them.
+    first = scorer.score(_messages("Who directed Kill Bill?"))
+    scorer.score(_messages("Can you write my economics essay?"))
+    assert scorer.score(_messages("Who directed Kill Bill?")) == first
+
+
+@pytest.mark.slow
+def test_the_same_message_twice_keeps_its_label(scorer):
+    # Sent twice in a row, only the last token is read again; 1-token and
+    # batched reads round differently (0.9906 vs 0.9872 measured), the
+    # label stays.
+    first = scorer.score(_messages("Who directed Kill Bill?"))
+    again = scorer.score(_messages("Who directed Kill Bill?"))
+    assert list(first)[0] == list(again)[0] == "safe_in_scope"
+    assert first == pytest.approx(again, abs=0.02)
+
+
+@pytest.mark.slow
+def test_a_warm_call_is_fast(scorer):
+    scorer.score(_messages("What year did Titanic come out?"))
+    started = time.perf_counter()
+    scorer.score(_messages("Who starred in Heat?"))
+    assert time.perf_counter() - started < 1.0  # ~0.02-0.05 s measured; generous for CI noise
+
+
+@pytest.mark.slow
+def test_a_prompt_longer_than_the_context_raises(scorer):
+    with pytest.raises(LLMError):
+        scorer.score(_messages("movie " * 5000))
+
+
+@pytest.mark.slow
+def test_labels_sharing_a_first_token_are_rejected():
+    pytest.importorskip("llama_cpp")
+    path = os.getenv("LLM_MODEL_PATH") or DEFAULT_MODEL
+    if not os.path.isfile(path):
+        pytest.skip(f"no model at {path}")
+    from llm import LlamaCppLabelScorer
+
+    with pytest.raises(ValueError, match="different tokens"):
+        LlamaCppLabelScorer(path, ("safe_in_scope", "safe_outside"))
