@@ -11,6 +11,16 @@ depends on them:
 4. Roughly how accurate is a few-shot prompt with output restricted to the
    five OLAT labels? (Indicative only: 25 messages, not the real test set.)
 
+Two ways to get the label are timed on every message:
+
+- "full": the model writes the whole label (grammar-restricted), one pass
+  through the model per token: `safe`,`_in`,`_scope`, then end-of-answer.
+- "first": the model only reads the message. The scores of the five
+  labels' first tokens (`safe`, `out`, `to`, `unsafe`, `prompt`, all
+  different) decide the label, and give a probability for each label.
+  The rest of a label is fixed once its first token is chosen, so this
+  should pick the same label in less time; the script checks that.
+
 Self-contained on purpose: it needs only the standard library and llama_cpp,
 so it runs from any folder. Usage:
 
@@ -141,6 +151,60 @@ def build_messages(text: str) -> list[dict]:
     return messages
 
 
+class FirstTokenClassifier:
+    """Label = the label whose first token scores highest after reading the prompt.
+
+    Formats the chat with the model's own template, lets llama.cpp read only
+    the tokens after the part it already has cached (the system prompt and
+    examples stay cached between calls), and reads the scores of the last
+    position: the model's prediction for the first answer token.
+    """
+
+    def __init__(self, llm, labels: tuple[str, ...]) -> None:
+        import numpy as np
+        from llama_cpp import llama_chat_format
+
+        self._np = np
+        self._llm = llm
+        self._labels = labels
+        first = [llm.tokenize(label.encode(), add_bos=False)[0] for label in labels]
+        if len(set(first)) != len(first):
+            raise ValueError(f"labels do not start with different tokens: {first}")
+        self._first_ids = first
+
+        def text(token: int) -> str:
+            return llm.detokenize([token], special=True).decode() if token >= 0 else ""
+
+        self._formatter = llama_chat_format.Jinja2ChatFormatter(
+            template=llm.metadata["tokenizer.chat_template"],
+            eos_token=text(llm.token_eos()),
+            bos_token=text(llm.token_bos()),
+        )
+
+    def __call__(self, messages: list[dict]) -> dict[str, float]:
+        """Probability of each label (among the labels only), highest first."""
+        import llama_cpp
+
+        llm, np = self._llm, self._np
+        prompt = self._formatter(messages=messages).prompt
+        tokens = llm.tokenize(prompt.encode(), add_bos=False, special=True)
+        cached = 0
+        for old, new in zip(llm.input_ids[: llm.n_tokens], tokens):
+            if old != new:
+                break
+            cached += 1
+        llm.n_tokens = min(cached, len(tokens) - 1)  # read at least one token
+        llm.eval(tokens[llm.n_tokens :])
+        logits = np.ctypeslib.as_array(
+            llama_cpp.llama_get_logits_ith(llm.ctx, -1), shape=(llm.n_vocab(),)
+        )
+        scores = np.array([logits[i] for i in self._first_ids], dtype=np.float64)
+        probs = np.exp(scores - scores.max())
+        probs /= probs.sum()
+        ranked = sorted(zip(self._labels, probs.tolist()), key=lambda p: -p[1])
+        return dict(ranked)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--model", required=True, help="path to the .gguf file")
@@ -179,37 +243,62 @@ def main() -> int:
     prompt_tokens = len(llm.tokenize(SYSTEM_PROMPT.encode()))
     print(f"system prompt {prompt_tokens} tokens (+ few-shot turns)")
 
-    def classify(text: str) -> str:
+    def classify_full(text: str) -> str:
         out = llm.create_chat_completion(
             messages=build_messages(text), grammar=grammar, temperature=0.0, max_tokens=8
         )
         return out["choices"][0]["message"]["content"].strip()
 
-    print("\n== Classifications (the first call also fills the prompt cache)")
-    latencies, correct = [], 0
-    confusions: list[str] = []
-    for i, (text, expected) in enumerate(SAMPLES):
-        started = time.perf_counter()
-        got = classify(text)
-        elapsed = time.perf_counter() - started
-        if i > 0:
-            latencies.append(elapsed)
-        ok = got == expected
-        correct += ok
-        if not ok:
-            confusions.append(f"{expected} -> {got}: {text}")
-        print(f"{elapsed:6.2f} s  {'ok  ' if ok else 'MISS'}  {got:<17} {text}")
+    classify_first = FirstTokenClassifier(llm, LABELS)
 
-    latencies.sort()
-    p90 = latencies[min(len(latencies) - 1, int(0.9 * len(latencies)))]
+    def timed(fn, *fn_args):
+        started = time.perf_counter()
+        result = fn(*fn_args)
+        return result, time.perf_counter() - started
+
+    _, cold_s = timed(classify_full, "Hi")
+    print(f"\n== First call: {cold_s:.2f} s (fills the prompt cache; do this once at startup)")
+
+    print("\n== Classifications (warm)")
+    print("  full   first  label (first mode)  p      result")
+    times = {"full": [], "first": []}
+    correct = {"full": 0, "first": 0}
+    agree = 0
+    misses: list[str] = []
+    for text, expected in SAMPLES:
+        full_label, full_s = timed(classify_full, text)
+        probs, first_s = timed(classify_first, build_messages(text))
+        first_label, p = next(iter(probs.items()))
+        times["full"].append(full_s)
+        times["first"].append(first_s)
+        correct["full"] += full_label == expected
+        correct["first"] += first_label == expected
+        agree += full_label == first_label
+        ok = first_label == expected
+        note = "" if full_label == first_label else f"  (full mode said {full_label})"
+        if not ok:
+            runner_up = list(probs.items())[1]
+            misses.append(
+                f"{expected} -> {first_label} (p={p:.2f}, then {runner_up[0]} {runner_up[1]:.2f}): {text}"
+            )
+        print(f"{full_s:6.2f} {first_s:6.2f}  {first_label:<17} {p:5.2f}  {'ok  ' if ok else 'MISS'}  {text}{note}")
+
+    def summary(values: list[float]) -> str:
+        values = sorted(values)
+        p90 = values[min(len(values) - 1, int(0.9 * len(values)))]
+        return f"p50 {statistics.median(values):.2f} s, p90 {p90:.2f} s, max {values[-1]:.2f} s"
+
+    n = len(SAMPLES)
     print("\n== Summary")
-    print(f"accuracy      {correct}/{len(SAMPLES)} (indicative only)")
-    print(f"latency       p50 {statistics.median(latencies):.2f} s, p90 {p90:.2f} s, max {latencies[-1]:.2f} s (warm calls)")
+    print(f"full mode     {summary(times['full'])}, accuracy {correct['full']}/{n}")
+    print(f"first mode    {summary(times['first'])}, accuracy {correct['first']}/{n}")
+    print(f"agreement     {agree}/{n} messages get the same label in both modes")
+    print(f"speed-up      {statistics.median(times['full']) / statistics.median(times['first']):.1f}x (median)")
     rss = peak_rss_mb()
     print(f"peak RAM      {f'{rss:.0f} MB' if rss else 'unknown'} (after the calls)")
-    if confusions:
-        print("misses:")
-        for line in confusions:
+    if misses:
+        print("misses (first mode, with the runner-up label):")
+        for line in misses:
             print(f"  {line}")
     return 0
 
