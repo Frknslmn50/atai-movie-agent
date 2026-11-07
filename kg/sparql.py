@@ -144,6 +144,11 @@ def format_answer(results: QueryResult) -> str:
     return ", ".join(values[:-1]) + f", and {values[-1]}"
 
 
+def looks_like_sparql(message: str) -> bool:
+    """True if `message` contains something shaped like a SPARQL query."""
+    return _QUERY_START_PATTERN.search(message) is not None
+
+
 def _extract_query(message: str) -> str | None:
     """Find where an embedded SPARQL query starts inside `message`, if any.
 

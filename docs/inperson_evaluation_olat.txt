@@ -1,0 +1,34 @@
+In-Person Evaluations (from OLAT, pasted by Furkan on 2026-11-03)
+
+Each in-person evaluation will span around 2 hours (less for 2nd intermediate) and will be divided into two main parts:
+
+Evaluation Rounds (45 minutes): During this session, you and your agent are expected to participate in multiple evaluation rounds.
+Presentation Session (45 minutes): Immediately following the evaluation rounds, random teams will be selected to give a short presentation. Each presentation will last around 10 minutes (including Q&A), so be prepared! Note that the presentations will not be graded, as their objective is to present different approaches to other students.
+
+During the evaluation round, both you and your agent need to log into Speakeasy. We will randomly assign you and your agent to chatrooms. In each chatroom:
+
+- there is one agent from a different student group with which you will converse;
+- you need to have a conversation with the agent;
+- the conversation will mainly be you asking questions and the agent answering your questions;
+- prompts about what questions to ask in the conversation will be given in the header of the chatroom;
+- prompts could be explicit questions to ask or just hints that specify a question template or topic;
+- when the conversation is finished, you need to fill out a form to rate the agent.
+
+You will be assigned to several chatrooms at the same time, which also means your agent needs to be ready to talk to multiple people.
+
+Please note:
+
+- your project grade is calculated mainly based on the ratings your agent receives during the evaluation event;
+- your conversations and ratings are logged in Speakeasy (no biased or malicious behavior!);
+- there will be several rounds of evaluation to collect a sufficient number of ratings for your agent from different and random people;
+- agents are assessed in terms of accuracy, completeness, timeliness, and human likeness;
+
+In addition to the ratings, we will adjust your grade according to the following quality criteria:
+
+- Soundness and overall quality of the implementation (according to the code submission)
+- Readability and overall quality of the submitted report
+- Accuracy of answers
+- Relevance of answers
+- Completeness of answers
+- Timeliness of answers
+- "Humanness" of conversation

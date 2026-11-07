@@ -149,6 +149,9 @@ activemq-data/
 
 # Dataset and the pickled graph cache (kg/graph.py)
 /dataset/
+# LLM weights (GGUF files); on Nuvolos they live outside the repo
+/models/
+*.gguf
 /.cache/
 graph.pkl
 graph.pkl.tmp

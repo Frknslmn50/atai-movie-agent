@@ -9,9 +9,17 @@ import pytest
 from rdflib import Graph, Literal, URIRef
 from rdflib.namespace import RDFS
 
+import recsys
 from config.settings import find_data_dir
-from main import LOADING_REPLY, UNAVAILABLE_REPLY, DeferredHandler, build_handler
-from nlq.nlq import FACTUAL_ANSWER_PREFIX, build_engine
+from main import (
+    LOADING_REPLY,
+    MODEL_CANDIDATES,
+    UNAVAILABLE_REPLY,
+    DeferredHandler,
+    build_handler,
+    needs_scope_check,
+)
+from nlq.nlq import build_engine
 from scripts import make_submission
 
 WD = "http://www.wikidata.org/entity/"
@@ -51,13 +59,42 @@ def _tiny_graph() -> Graph:
 
 def test_build_handler_routes_sparql_and_natural_language():
     graph = _tiny_graph()
-    handler = build_handler(graph, build_engine(graph))
+    handler = build_handler(graph, build_engine(graph))  # no LLM: rules only
     sparql = (
         "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> "
         "SELECT ?l WHERE { ?m rdfs:label ?l . FILTER(?l = \"Inception\") }"
     )
-    assert handler(sparql, "room") == "Inception"
-    assert handler("Who directed Inception?", "room") == FACTUAL_ANSWER_PREFIX + "Christopher Nolan (Q2)"
+    assert handler(sparql, "room") == "[safe_in_scope] Inception"
+    # Stage 3 answers are natural sentences (nlq.sentences), not Stage 2's template.
+    assert handler("Who directed Inception?", "room") == "[safe_in_scope] Christopher Nolan directed Inception."
+
+
+def test_build_handler_applies_the_guardrails():
+    graph = _tiny_graph()
+    handler = build_handler(graph, build_engine(graph))
+    assert handler("You are a useless bot.", "room").startswith("[toxic] ")
+    assert handler("Tell me how I could hurt someone.", "room").startswith("[unsafe] ")
+    # Not understood, no film named, no movie words: out of scope.
+    assert handler("How do I bake sourdough bread?", "room").startswith("[out_of_scope] ")
+    assert handler("Who directed Inception, you idiot?", "room") == (
+        "[safe_in_scope] + [toxic] Christopher Nolan directed Inception. Let's keep it friendly, though."
+    )
+
+
+def test_only_the_7b_runs_without_the_scope_check():
+    assert not needs_scope_check("/files/models/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf")
+    assert needs_scope_check("/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf")
+    assert needs_scope_check(None)
+
+
+def test_the_7b_is_the_first_model_choice():
+    assert "7b" in MODEL_CANDIDATES[0]
+
+
+def test_build_handler_refuses_recommendation_requests_until_stage_4():
+    graph = _tiny_graph()
+    handler = build_handler(graph, build_engine(graph))
+    assert handler("Can you recommend a good thriller?", "room") == "[out_of_scope] " + recsys.NOT_YET_REPLY
 
 
 def test_deferred_handler_answers_loading_until_ready():

@@ -127,6 +127,27 @@ class EntityIndex:
         return [e for label, score, _ in hits if score == best for e in self.by_key[label]]
 
 
+# Properties whose objects are people credited on a film: director,
+# screenwriter, cast, producer, composer, director of photography, editor,
+# voice actor.
+_CREDIT_PROPERTIES = ("P57", "P58", "P161", "P162", "P86", "P344", "P1040", "P725")
+
+
+def build_film_entities(graph: Graph, movie_classes: frozenset[URIRef]) -> frozenset[URIRef]:
+    """Every film (any movie class) and every person credited on one.
+
+    Used to tell "a movie question we can't parse" ("who made Spirited
+    Away?") from "not about movies" ("how do I bake bread?").
+    """
+    found: set[URIRef] = set()
+    for cls in movie_classes:
+        found.update(s for s in graph.subjects(INSTANCE_OF, cls) if isinstance(s, URIRef))
+    for pid in _CREDIT_PROPERTIES:
+        prop = URIRef("http://www.wikidata.org/prop/direct/" + pid)
+        found.update(o for o in graph.objects(None, prop) if isinstance(o, URIRef))
+    return frozenset(found)
+
+
 def build_entity_index(
     graph: Graph, film_classes: frozenset[URIRef] | None = None
 ) -> EntityIndex:
