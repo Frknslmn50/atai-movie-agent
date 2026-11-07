@@ -141,7 +141,7 @@ def build_answerer(graph, engine):
         reply = answer_sparql(graph, text)
         if reply != NOT_SPARQL_REPLY:
             return Answer(reply, understood=True, about_movies=True)
-        reply = answer_question(engine, text)
+        reply = answer_question(engine, text, natural=True)
         if reply != NOT_UNDERSTOOD_REPLY:
             return Answer(reply, understood=True)
         return Answer(reply, understood=False, about_movies=mentions_film_entity(engine, text))

@@ -1,0 +1,183 @@
+"""Natural answer sentences (nlq/sentences.py) and their wiring in nlq.answer.
+
+The first group runs real questions through the parser and SPARQL on the
+small graph from tests/test_nlq.py; the second checks shapes that graph
+doesn't produce (long lists, generic relation names, multi-hop).
+"""
+
+import pytest
+from rdflib import URIRef
+
+import nlq.nlq
+from nlq.intents import Ask, Constraint, Hop, Lookup, Search
+from nlq.nlq import answer
+from nlq.relations import DDIS_RATING, P_GENRE
+from nlq.sentences import join, to_sentence
+from tests.test_nlq import engine  # noqa: F401  (the shared small-graph fixture)
+
+WD = "http://www.wikidata.org/entity/"
+WDT = "http://www.wikidata.org/prop/direct/"
+NAMES = {
+    WD + "Q1": "Inception", WD + "Q10": "Christopher Nolan", WD + "Q99": "Roma",
+    WDT + "P344": "director of photography", WDT + "P166": "award received",
+    WD + "Q40": "action film", WD + "Q41": "comedy film",
+}
+
+
+def label(uri: URIRef) -> str:
+    return NAMES.get(str(uri), str(uri).rsplit("/", 1)[-1])
+
+
+def _e(qid):
+    return URIRef(WD + qid)
+
+
+def _p(pid):
+    return URIRef(WDT + pid)
+
+
+# ---- through the real pipeline ---------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "question, sentence",
+    [
+        ("Who directed Inception?", "Christopher Nolan directed Inception."),
+        ("Who wrote Inception?", "Inception was written by Christopher Nolan."),
+        ("Who starred in Inception?", "Inception stars Actor One."),
+        ("Who composed the music for Inception?", "The music for Inception was composed by Hans Z."),
+        ("What language is Inception in?", "Inception is in English."),
+        ("When was Inception released?", "Inception was released on 2010-07-16."),  # ISO, as stored
+        ("How many films did Christopher Nolan direct?", "Christopher Nolan directed 3 films."),
+        ("How many films did Greta Gerwig direct?", "Greta Gerwig directed 1 film."),
+        ("Did Christopher Nolan direct Inception?", "Yes, Christopher Nolan directed Inception."),
+        ("Did Greta Gerwig direct Inception?", "No."),
+        ("Is Inception a science fiction film?", "Yes, Inception is a science fiction film."),
+        ("Is Barbie a war film?", "No, Barbie isn't a war film."),
+        ("What is the earliest film?", "The earliest film is Star Wars."),
+    ],
+)
+def test_natural_answers(engine, question, sentence):  # noqa: F811
+    assert answer(engine, question, natural=True) == sentence
+
+
+def test_a_persons_films_are_listed_as_a_sentence(engine):  # noqa: F811
+    reply = answer(engine, "Which movies did Christopher Nolan direct?", natural=True)
+    assert reply.startswith("Christopher Nolan directed ") and reply.endswith(".")
+    assert all(title in reply for title in ("Inception", "Dunkirk", "Following"))
+
+
+def test_several_constraints_use_the_general_form(engine):  # noqa: F811
+    reply = answer(engine, "Which war films did Christopher Nolan direct?", natural=True)
+    assert reply.startswith("These films match: ")
+
+
+def test_the_default_is_still_the_stage_2_template(engine):  # noqa: F811
+    assert answer(engine, "Who directed Inception?") == "The factual answer is: Christopher Nolan"
+
+
+def test_a_failing_sentence_falls_back_to_the_template(engine, monkeypatch):  # noqa: F811
+    def broken(*args):
+        raise RuntimeError("template bug")
+
+    monkeypatch.setattr(nlq.nlq, "to_sentence", broken)
+    assert answer(engine, "Who directed Inception?", natural=True) == "The factual answer is: Christopher Nolan"
+
+
+def test_unanswerable_replies_are_unchanged(engine):  # noqa: F811
+    assert answer(engine, "asdf qwer zxcv", natural=True) == nlq.nlq.NOT_UNDERSTOOD_REPLY
+
+
+# ---- shapes the small graph doesn't produce --------------------------------------------
+
+
+def test_join():
+    assert join(["A"]) == "A"
+    assert join(["A", "B"]) == "A and B"
+    assert join(["A", "B", "C"]) == "A, B and C"
+
+
+def test_a_long_list_of_films_says_the_total():
+    intent = Search([Constraint(_p("P57"), _e("Q10"))])
+    values = [f"Film {i}" for i in range(15)]
+    sentence = to_sentence(intent, values, 34, label)
+    assert sentence.startswith("Christopher Nolan directed 34 films, including Film 0, ")
+    assert sentence.endswith("and Film 14 (15 shown).")
+
+
+def test_a_long_forward_list_says_how_many_are_shown():
+    intent = Lookup(_e("Q1"), [Hop(_p("P161"))])
+    sentence = to_sentence(intent, [f"Actor {i}" for i in range(15)], 22, label)
+    assert sentence.endswith("and Actor 14 (15 of 22 shown).")
+
+
+def test_other_relations_use_the_graphs_name():
+    assert to_sentence(Lookup(_e("Q99"), [Hop(_p("P344"))]), ["Alfonso Cuarón"], 1, label) == (
+        "The director of photography of Roma is Alfonso Cuarón."
+    )
+    assert to_sentence(Lookup(_e("Q99"), [Hop(_p("P750"))]), ["A", "B"], 2, label) == (
+        "The distributors of Roma are A and B."
+    )
+
+
+def test_awards_read_as_received():
+    assert to_sentence(Lookup(_e("Q10"), [Hop(_p("P166"))]), ["A", "B"], 2, label) == (
+        "Christopher Nolan received A and B."
+    )
+
+
+def test_no_double_stop_after_a_title_ending_in_punctuation():
+    intent = Ask(_e("Mamma"), _p("P161"), _e("Q10"))
+    assert to_sentence(intent, [True], 1, lambda uri: "Mamma Mia!" if "Mamma" in str(uri) else "Meryl Streep") == (
+        "Yes, Meryl Streep starred in Mamma Mia!"
+    )
+
+
+def test_genre_lists_drop_the_repeated_film():
+    sentence = to_sentence(Lookup(_e("Q1"), [Hop(P_GENRE)]), ["horror film", "thriller film", "cinematic fairy tale"], 3, label)
+    assert sentence == "The genres of Inception are horror, thriller and cinematic fairy tale."
+
+
+def test_box_office_gets_thousands_separators():
+    from nlq.relations import P_BOX_OFFICE
+
+    assert to_sentence(Lookup(_e("Q1"), [Hop(P_BOX_OFFICE)]), ["2797501328"], 1, label) == (
+        "The box office of Inception is 2,797,501,328."
+    )
+
+
+def test_a_single_matching_film():
+    listing = Search([Constraint(P_GENRE, _e("Q41"))], years=[("=", 1998)])
+    assert to_sentence(listing, ["Shakespeare in Love"], 1, label) == "The matching film is Shakespeare in Love."
+
+
+def test_a_lookup_count_uses_the_relation_name():
+    assert to_sentence(Lookup(_e("Q1"), [Hop(_p("P161"))], count=True), ["22"], 1, label) == (
+        "Inception has 22 cast members."
+    )
+
+
+def test_chained_relations_fall_back_to_the_answer_is():
+    intent = Lookup(_e("Q1"), [Hop(_p("P58")), Hop(_p("P27"))])
+    assert to_sentence(intent, ["United Kingdom"], 1, label) == "The answer is United Kingdom."
+
+
+def test_sorted_searches():
+    best = Search(sort=(DDIS_RATING, "DESC"), limit=1)
+    assert to_sentence(best, ["X"], 1, label) == "The highest rated film is X."
+    top3 = Search(sort=(DDIS_RATING, "DESC"), limit=3)
+    assert to_sentence(top3, ["A", "B", "C"], 3, label) == "The 3 highest rated films are A, B and C."
+    horror = Search([Constraint(P_GENRE, _e("Q41"))], sort=(DDIS_RATING, "ASC"), limit=1)
+    assert to_sentence(horror, ["Y"], 1, label) == "The lowest rated match is Y."
+
+
+def test_other_counts_and_lists():
+    comedies = Search([Constraint(P_GENRE, _e("Q41"))], count=True)
+    assert to_sentence(comedies, ["42"], 1, label) == "I found 42 films matching your question."
+    listing = Search([Constraint(P_GENRE, _e("Q41"))])
+    assert to_sentence(listing, ["A", "B"], 2, label) == "These films match: A and B."
+
+
+def test_genre_questions_pick_a_or_an():
+    assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q40")), [True], 1, label) == "Yes, Inception is an action film."
+    assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q41")), [False], 1, label) == "No, Inception isn't a comedy film."

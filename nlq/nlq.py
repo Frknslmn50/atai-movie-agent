@@ -23,6 +23,7 @@ from nlq.entities import (
 from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
+from nlq.sentences import Labeler, graph_labeler, to_sentence
 from nlq.sparql_builder import build_query
 
 logger = logging.getLogger(__name__)
@@ -167,26 +168,44 @@ def _limit_with_ties(rows: list, limit: int) -> list[str]:
     return kept
 
 
-def _to_reply(intent, result: QueryResult) -> str:
+def _to_reply(intent, result: QueryResult, label: Labeler | None = None) -> str:
     """"Yes."/"No." for yes/no questions, else the answers in the course's
-    template (or NO_ANSWER_REPLY when there are none)."""
+    template (or NO_ANSWER_REPLY when there are none).
+
+    With `label` (natural=True in `answer`) the same answers come as a
+    sentence from `nlq.sentences` ("Christopher Nolan directed Inception.");
+    if building it fails, the template reply is used instead.
+    """
     if result.query_type == "ASK":
-        return format_answer(result)
-    if isinstance(intent, Search) and intent.sort and intent.limit:
-        rows = [(text,) for text in _limit_with_ties(result.rows, intent.limit)]
-        if not rows:
+        plain = format_answer(result)
+        values, total = ([bool(result.rows[0])], 1) if result.rows else (None, 0)
+    elif isinstance(intent, Search) and intent.sort and intent.limit:
+        values = _limit_with_ties(result.rows, intent.limit)
+        if not values:
             return NO_ANSWER_REPLY
-        return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows))
-    rendered = (_render(r) for r in result if r[0] is not None)
-    rows = [(text,) for text in rendered if text is not None]
-    if isinstance(intent, Lookup) and intent.count:
-        return FACTUAL_ANSWER_PREFIX + str(len(rows))
-    if not rows:
-        return NO_ANSWER_REPLY
-    return FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", rows[:MAX_ANSWERS]))
+        plain = FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", [(v,) for v in values]))
+        total = len(values)
+    else:
+        rendered = (_render(r) for r in result if r[0] is not None)
+        found = [text for text in rendered if text is not None]
+        if isinstance(intent, Lookup) and intent.count:
+            values, total = [str(len(found))], 1
+            plain = FACTUAL_ANSWER_PREFIX + values[0]
+        elif not found:
+            return NO_ANSWER_REPLY
+        else:
+            values, total = found[:MAX_ANSWERS], len(found)
+            plain = FACTUAL_ANSWER_PREFIX + format_answer(QueryResult("SELECT", [(v,) for v in values]))
+    if label is None or values is None:
+        return plain
+    try:
+        return to_sentence(intent, values, total, label)
+    except Exception:
+        logger.exception("Could not phrase %r as a sentence; using the template", intent)
+        return plain
 
 
-def _answer_once(engine: NlqEngine, question: str, any_case: bool = False) -> str:
+def _answer_once(engine: NlqEngine, question: str, any_case: bool = False, natural: bool = False) -> str:
     intent = parse_question(question, engine.graph, engine.index, engine.lexicon, any_case)
     if intent is None:
         return NOT_UNDERSTOOD_REPLY
@@ -198,11 +217,16 @@ def _answer_once(engine: NlqEngine, question: str, any_case: bool = False) -> st
     query = build_query(intent, classes)
     logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
     result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
-    return _to_reply(intent, result)
+    return _to_reply(intent, result, graph_labeler(engine.graph) if natural else None)
 
 
-def answer(engine: NlqEngine, question: str) -> str:
+def answer(engine: NlqEngine, question: str, natural: bool = False) -> str:
     """Answer `question` in natural language; never raises.
+
+    By default the answer uses the Stage 2 template ("The factual answer
+    is: ..."), which the regression set checks; `natural=True` gives a
+    sentence instead ("Christopher Nolan directed Inception."), as the bot
+    sends in Stage 3.
 
     A question typed in lowercase (or all caps) is first tried with lowercase
     titles protected ("who directed the producers?"), then as usual.
@@ -210,10 +234,10 @@ def answer(engine: NlqEngine, question: str) -> str:
     try:
         question = strip_instruction_prefix(question)
         if question[1:].islower() or question.isupper():
-            reply = _answer_once(engine, question, any_case=True)
+            reply = _answer_once(engine, question, any_case=True, natural=natural)
             if reply not in (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY):
                 return reply
-        return _answer_once(engine, question)
+        return _answer_once(engine, question, natural=natural)
     except SparqlTimeoutError:
         return TIMEOUT_REPLY
     except Exception:
