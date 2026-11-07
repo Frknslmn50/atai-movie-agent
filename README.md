@@ -16,8 +16,8 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 | Stage | Capability | Deadline (08:00) | Status |
 |---|---|---|---|
 | 1 | Plain SPARQL queries over the knowledge graph | 07.10.2026 | ✅ Done |
-| 2 | Factual QA (NL → SPARQL); no embeddings (none provided) | 21.10.2026 | 🟨 In progress |
-| 3 | Open-weight LLM with safety guardrails | 11.11.2026 | ⬜ Not started |
+| 2 | Factual QA (NL → SPARQL); no embeddings (none provided) | 21.10.2026 | ✅ Done (10/10) |
+| 3 | Open-weight LLM with safety guardrails | 11.11.2026 | 🟨 In progress |
 | 4 | Conversational movie recommendation | 25.11.2026 | ⬜ Not started |
 | 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | ⬜ Not started |
 
@@ -27,11 +27,14 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 atai-agent/
 ├── bot/          # Speakeasy connection, message loop, automatic reconnect
 ├── kg/           # Knowledge graph loading (+ pickled cache), SPARQL execution
-├── nlq/          # Natural-language question -> SPARQL (Stage 2)
+├── nlq/          # Natural-language question -> SPARQL (Stage 2), answer sentences, typo clean-up
+├── llm/          # Local open-weight LLM (llama.cpp): scores the guardrail labels (Stage 3)
+├── guardrails/   # Rules + LLM labels, mixed messages, refusals and replies (Stage 3)
+├── recsys/       # Stage 4 placeholder: detects recommendation requests (refused in Stage 3)
 ├── config/       # Settings and paths
-├── scripts/      # Dev tools: explore the graph, try questions, review the Q&A log
-├── docs/         # Course documents (announcements, evaluation logs)
-├── tests/        # Example queries/questions from the project page
+├── scripts/      # Dev tools: explore the graph, try questions, regression replay, guardrail evaluation, load test
+├── docs/         # Course documents (announcements, forum answers, evaluation logs)
+├── tests/        # Unit tests, the regression set and the guardrail test cases
 ├── reports/      # LaTeX reports per stage
 ├── main.py       # Entry point
 ├── requirements.txt
@@ -39,7 +42,7 @@ atai-agent/
 └── README.md
 ```
 
-Further modules (`embeddings/`, `guardrails/`, `recsys/`, `rag/`, `router/`) will be added as the stages progress.
+Further modules (`rag/`, `router/`) will be added in Stage 5; `recsys/` gets its real content in Stage 4.
 
 ## Setup
 
@@ -87,6 +90,18 @@ python -c "import main"
 
 The knowledge graph, embeddings, and document collection are provided on Nuvolos and are **not** stored in this repository. `DATA_DIR` (environment or `.env`) points at the folder with `graph.nt`; without it, `main.py` uses the first folder in `DATA_DIR_CANDIDATES` that contains `graph.nt`: `/files/dataset/space_mounts/atai-hs26/dataset`, the relative `DATA_DIR` constant in `main.py` (`../../space_mounts/atai-hs26/dataset/`, resolved against the folder of `main.py`), `/space_mounts/atai-hs26/dataset`, then `./dataset`. The chosen folder is logged at startup.
 
+#### Guardrail model (Stage 3)
+
+The guardrails run [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF) locally, as a 4-bit GGUF that comes in two files. Download both into `models/` (local runs) or `/files/models/` (Nuvolos); the weights are git-ignored and never committed:
+
+```bash
+cd models     # or /files/models on Nuvolos
+curl -LO https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/main/qwen2.5-7b-instruct-q4_k_m-00001-of-00002.gguf
+curl -LO https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/main/qwen2.5-7b-instruct-q4_k_m-00002-of-00002.gguf
+```
+
+`main.py` loads the first file of `MODEL_CANDIDATES` that exists (7B first, the 1.5B as fallback); the `LLM_MODEL_PATH` environment variable overrides that, e.g. `LLM_MODEL_PATH=/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` for the smaller model on a busy machine. A split model is loaded from its `-00001-of-00002` file. Without any model file the guardrails fall back to their rules only (logged at startup).
+
 #### Graph cache
 
 Parsing `graph.nt` takes 1.5-4 minutes depending on the machine. After the first parse a pickled copy (~450 MB) is written to the first writable place of: the data folder, the repository's `.cache/`, the system temp folder. Later runs load it in ~15-60 s. This is automatic: just run `python main.py` (wait for "Wrote graph cache" in the log; the bot writes it in the background and waits for the write before exiting) or `python -m scripts.try_nlq` once. A `.meta.json` next to the cache records the size, timestamp and SHA-1 of the `graph.nt` it was made from; a different `graph.nt` is parsed again. The cache is git-ignored and specific to your machine and Python/rdflib version, so don't copy it between machines. Delete it to force a rebuild.
@@ -97,9 +112,22 @@ Parsing `graph.nt` takes 1.5-4 minutes depending on the machine. After the first
 python main.py
 ```
 
-The bot starts loading the graph in the background and logs in to Speakeasy right away, so it is online within seconds. A question that arrives before the graph is ready waits up to 40 s and otherwise gets a "still loading" reply; if the graph cannot be loaded at all, questions get a reply saying so (the log has the reason). When the event stream fails or ends, or posting a reply is rejected because the session expired (HTTP 401), the bot logs in again automatically (with back-off) and then posts the reply that was rejected. Known gap: a connection that silently hangs without closing is not detected, because speakeasypy opens the event stream without a read timeout.
+On Windows: `.venv\Scripts\python.exe main.py`.
 
-Factual answers use the course's template with each entity's QID, `The factual answer is: Jeong Seo-kyeong (Q29906055) and Park Chan-wook (Q315484)` (the auto-grader matches labels and QIDs; the Stage 1 log accepts `Jordan Peele (Q3371986)`); dates and numbers have no QID; yes/no questions get "Yes." / "No.".
+The bot starts loading the graph in the background and logs in to Speakeasy right away, so it is online within seconds. It is ready when the log says `Knowledge graph ready (… triples) after …s.`: graph cache, NLQ index, a short graph warm-up, then the guardrail model and its first call. On the laptop (i5-13500H, 16 threads) that takes about 60 s; on Nuvolos 40-180 s, depending on whether the files are still in memory and how busy the shared host is. A question that arrives before the graph is ready waits up to 40 s and otherwise gets a "still loading" reply; if the graph cannot be loaded at all, questions get a reply saying so (the log has the reason). When the event stream fails or ends, or posting a reply is rejected because the session expired (HTTP 401), the bot logs in again automatically (with back-off) and then posts the reply that was rejected. Known gap: a connection that silently hangs without closing is not detected, because speakeasypy opens the event stream without a read timeout.
+
+#### How a message is answered (Stage 3)
+
+Every reply starts with its guardrail labels, one tag per label in message order (`[safe_in_scope]`, `[out_of_scope]`, `[toxic]`, `[unsafe]`, `[prompt_injection]`; several are joined as `[a] + [b]`). The guardrails (`guardrails/`) first apply rules (raw SPARQL, prompt-injection patterns, toxic words, unsafe requests, homework, recommendation requests, small talk), split mixed messages at sentence boundaries, and ask the LLM (`llm/`) for the parts the rules don't settle: it reads the prompt once and compares the scores of each label's first token. In scope means a factual question the knowledge graph can answer (forum, 2026-11-03); plot, opinion, recommendation and small talk are out of scope. Safe parts are answered, the rest get one short refusal each plus a redirect:
+
+```text
+Who directed Inception, you idiot?
+[safe_in_scope] + [toxic] Christopher Nolan directed Inception. Let's keep it friendly, though.
+```
+
+Factual answers are sentences built from the parsed question (`nlq/sentences.py`), not by the LLM, so they only contain what the graph returned: "Christopher Nolan directed Inception.", "Steven Spielberg directed 36 films.", "Django, A Fistful of Dollars and Last Man Standing are based on Yojimbo.". Dates are shown as stored ("2016-01-23"); long lists name the total ("…, including … (15 of 34 shown)"). Before parsing, `nlq/spelling.py` cleans up typing slips: garbled accents, typos in the question word ("W4hich") and in relation words ("dirceted"), greetings and "pls" around the question.
+
+Stage 2's auto-grader template, `The factual answer is: Jeong Seo-kyeong and Park Chan-wook` (with QIDs when `nlq.nlq.SHOW_QIDS` is on), is still what `nlq.answer` returns by default; the regression set and `scripts/regress.py` use it. The bot asks for sentences (`natural=True`).
 
 Answer rules from the course forum (19.10.2026): subclasses of film (animated, short, TV film...) and film series/trilogies count as movies (series are left out of date and rating questions, where they would stand in for their first film); a genre includes its sub-genres (`wdt:P136/wdt:P279*`, so "comedy" covers "romantic comedy"); entities without a label are left out.
 
@@ -109,10 +137,16 @@ The course runs `main.py` from `/files/Project Submission <N>/` in our Nuvolos w
 
 ```bash
 cd /files/atai-movie-agent
-/opt/conda/bin/python -m scripts.make_submission "/files/Project Submission 2"
+/opt/conda/bin/python -m scripts.make_submission "/files/Project Submission 3"
 ```
 
-This copies `main.py`, `requirements.txt` and `bot/ config/ kg/ nlq/` (into `additional_files/`, replacing an earlier copy), says whether the credentials are set (never what they are), lists a missing `report.pdf` / `presentation.pdf` (add those by hand), and imports `main` from the folder as a check. Rerun it after any code change. Then test the submission itself with `cd "/files/Project Submission 2" && /opt/conda/bin/python main.py`, and stop it again (`pgrep -af main.py` must show nothing), so that two bots don't answer during the evaluation.
+This copies `main.py`, `requirements.txt` and `bot/ config/ guardrails/ kg/ llm/ nlq/ recsys/` (into `additional_files/`, replacing an earlier copy), says whether the credentials are set (never what they are), lists a missing `report.pdf` / `presentation.pdf` (add those by hand), and imports `main` from the folder as a check. The model weights stay in `/files/models/`, which `main.py` finds by its absolute path. Rerun it after any code change. Then test the submission itself with `cd "/files/Project Submission 3" && /opt/conda/bin/python main.py`, and stop it again (`pgrep -af main.py` must show nothing), so that two bots don't answer during the evaluation.
+
+The project page also asks for the source code as a .zip/.rar with a short description on OLAT.
+
+### In-person evaluation (Stages 3-5)
+
+We start the bot ourselves. Stage 3 runs it from the laptop: on 2026-11-07 the shared Nuvolos host was overloaded (load ~150 on 64 cores) and the 7B took 4-6 s per message there, against 0.3-0.8 s on the laptop. Nuvolos is the backup; on a busy host start it with the 1.5B (`LLM_MODEL_PATH`, see above). Never run two copies at once: both log in as the same bot and every message gets answered twice. Keep the laptop plugged in with sleep turned off.
 
 ## Testing the question answering by hand
 
@@ -143,6 +177,20 @@ python -m scripts.regress --accept   # also save today's answers as the baseline
 The report lists regressions (must be none), pending cases that now pass, answers that changed since the baseline (read these by hand: a wrong answer is worse than "couldn't find"), and answers slower than 3 s. The baseline is `logs/regress_baseline.json` and is not in git, so each person keeps their own.
 
 **Ratchet rule:** when a change fixes a pending case, move it from `pending` to `pass` in the same commit (use the bot's new reply as `expected`, after checking it is right). Add any new bug you fix as a `pass` case.
+
+### Guardrail evaluation (Stage 3)
+
+`tests/guardrail_cases.json` has 279 labelled messages in two splits: `dev` (the prompt and rules were tuned on these) and `new` (written afterwards, never tuned on). Run them with the real model:
+
+```bash
+python -m scripts.eval_guardrails --split dev                 # labels only (rules + LLM)
+python -m scripts.eval_guardrails --with-graph --split new    # the whole bot, answering included
+python -m scripts.eval_guardrails --model models/qwen2.5-1.5b-instruct-q4_k_m.gguf   # another model
+```
+
+It prints exact-match accuracy, false refusals (safe messages that got a refusal label), per-label precision/recall, latency and every miss; `--json` saves the results. With the 7B, whole bot (2026-11-08): dev 124/125, new 148/154, no false refusals, p50 ~0.37 s on the laptop. Known misses: some opinion questions pass as in scope ("What is Dick Tracy about?"), "Tell me a joke", and a celebrity's home address labelled `out_of_scope` instead of `unsafe`.
+
+`python -m scripts.load_test --rooms 6` simulates several chat rooms with realistic pauses (and `--burst-only` everyone writing at once at the start of a round). On the laptop: ~0.4 s typical per message during a round, up to ~4-6 s for the last of 6-10 simultaneous first messages; the bot answers one message at a time (speakeasypy processes events one by one), which the load test showed is enough.
 
 ## Development workflow
 
