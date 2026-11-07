@@ -24,6 +24,7 @@ from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
 from nlq.sentences import Labeler, graph_labeler, to_sentence
+from nlq.spelling import tidy_question
 from nlq.sparql_builder import build_query
 
 logger = logging.getLogger(__name__)
@@ -229,10 +230,12 @@ def answer(engine: NlqEngine, question: str, natural: bool = False) -> str:
     sends in Stage 3.
 
     A question typed in lowercase (or all caps) is first tried with lowercase
-    titles protected ("who directed the producers?"), then as usual.
+    titles protected ("who directed the producers?"), then as usual. Typing
+    slips are cleaned up first (`nlq.spelling`: garbled accents, typos in the
+    question word and relation words, "hey"/"pls" around the question).
     """
     try:
-        question = strip_instruction_prefix(question)
+        question = tidy_question(strip_instruction_prefix(question))
         if question[1:].islower() or question.isupper():
             reply = _answer_once(engine, question, any_case=True, natural=natural)
             if reply not in (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY):

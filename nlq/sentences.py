@@ -30,7 +30,7 @@ from rdflib import Graph, URIRef
 from rdflib.namespace import RDFS
 
 from nlq.intents import Ask, Intent, Lookup, Search
-from nlq.relations import DDIS_RATING, P_BOX_OFFICE, P_DATE, P_GENRE, WDT
+from nlq.relations import DDIS_RATING, DDIS_TAG, P_BOX_OFFICE, P_DATE, P_GENRE, WDT
 
 WD = "http://www.wikidata.org/entity/"
 
@@ -47,6 +47,7 @@ _FORWARD = {
     "P345": "The IMDb ID of {entity} is {answers}.",
     "P166": "{entity} received {answers}.",
     "P1411": "{entity} was nominated for {answers}.",
+    "P144": "{entity} is based on {answers}.",
 }
 # Search "?film <prop> X": the entity is the person, the answers are films.
 _INVERSE = {
@@ -55,6 +56,8 @@ _INVERSE = {
     "P161": ("{entity} starred in {answers}.", "{entity} starred in {count}."),
     "P162": ("{entity} produced {answers}.", "{entity} produced {count}."),
     "P86": ("{entity} composed the music for {answers}.", "{entity} composed the music for {count}."),
+    # The films are the subject here: "A Fistful of Dollars is based on Yojimbo."
+    "P144": ("{answers} {be} based on {entity}.", "{count} {be} based on {entity}."),
 }
 # Ask "film <prop> X" that holds: "Yes, X directed Inception."
 _YES = {
@@ -63,6 +66,7 @@ _YES = {
     "P161": "Yes, {object} starred in {subject}.",
     "P162": "Yes, {object} produced {subject}.",
     "P86": "Yes, {object} composed the music for {subject}.",
+    "P144": "Yes, {subject} is based on {object}.",
 }
 # The graph's own relation names, where they read badly in a sentence.
 _NAMES = {
@@ -75,6 +79,7 @@ _NAMES = {
     "P1657": "MPAA rating",
     str(P_BOX_OFFICE): "box office",
     str(DDIS_RATING): "rating",
+    str(DDIS_TAG): "user tag",
 }
 _SORT_WORDS = {
     (str(DDIS_RATING), "DESC"): "highest rated",
@@ -123,6 +128,10 @@ def _plural(word: str, n: int) -> str:
 
 def _films(n: int) -> str:
     return f"{n} film" if n == 1 else f"{n} films"
+
+
+def _be(n: int) -> str:
+    return "is" if n == 1 else "are"
 
 
 def _article(phrase: str) -> str:
@@ -198,7 +207,9 @@ def _search(intent: Search, values: list[str], total: int, label: Labeler) -> st
     if intent.count:
         n = int(values[0])
         if templates:
-            return templates[1].format(entity=label(intent.constraints[0].entity), count=_films(n))
+            return templates[1].format(
+                entity=label(intent.constraints[0].entity), count=_films(n), be=_be(n)
+            )
         return f"I found {_films(n)} matching your question."
 
     if intent.sort:
@@ -214,9 +225,9 @@ def _search(intent: Search, values: list[str], total: int, label: Labeler) -> st
     if templates:
         entity = label(intent.constraints[0].entity)
         if total > len(values):
-            sentence = templates[1].format(entity=entity, count=_films(total))
+            sentence = templates[1].format(entity=entity, count=_films(total), be=_be(total))
             return sentence[:-1] + f", including {join(values)} ({len(values)} shown)."
-        return templates[0].format(entity=entity, answers=join(values))
+        return templates[0].format(entity=entity, answers=join(values), be=_be(len(values)))
     if total > len(values):
         return f"There are {_films(total)} matching your question, including {join(values)} ({len(values)} shown)."
     if len(values) == 1:

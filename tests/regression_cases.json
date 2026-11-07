@@ -2549,6 +2549,116 @@
    "q": "Please answer this question with a factual approach: Which comedy horror films did Wes Craven direct?",
    "expected": "Scream 2, Scream 4, Shocker, The People Under the Stairs, and Vampire in Brooklyn",
    "category": "round2/genre"
+  },
+  {
+   "q": "Who produced Parasite, anyone know?",
+   "expected": "Bong Joon-ho and Kwak Sin-ae",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "yo who's the director of casablanca?",
+   "expected": "Michael Curtiz",
+   "category": "round2/rephrase"
+  },
+  {
+   "q": "Hey, quick question: who is in the cast of Curse of the Golden Flower?",
+   "expected": "Liu Ye, Chow Yun-fat, Jay Chou, and Gong Li",
+   "category": "wording/cast"
+  },
+  {
+   "q": "Hey, quick question: who composed the score of Casablanca?",
+   "expected": "Max Steiner",
+   "category": "wording/composer"
+  },
+  {
+   "q": "Hey, quick question: which country is Parasite from?",
+   "expected": "South Korea",
+   "category": "wording/country"
+  },
+  {
+   "q": "Hey, quick question: when was Casablanca released?",
+   "expected": "1942-11-26",
+   "category": "wording/date"
+  },
+  {
+   "q": "Hey, quick question: who directed Casablanca?",
+   "expected": "Michael Curtiz",
+   "category": "wording/director"
+  },
+  {
+   "q": "Hey, quick question: who directed All of Us Strangers?",
+   "expected": "Andrew Haigh",
+   "category": "wording/director2"
+  },
+  {
+   "q": "Hey, quick question: what genre is Parasite?",
+   "expected": "thriller film, black comedy, and comedy drama",
+   "category": "wording/genre"
+  },
+  {
+   "q": "Hey, quick question: what is the original language of Parasite?",
+   "expected": "Korean",
+   "category": "wording/language"
+  },
+  {
+   "q": "Hey, quick question: who produced Parasite?",
+   "expected": "Bong Joon-ho and Kwak Sin-ae",
+   "category": "wording/producer"
+  },
+  {
+   "q": "Hey, quick question: who wrote Parasite?",
+   "expected": "Bong Joon-ho and Han Jin-won",
+   "category": "wording/writer"
+  },
+  {
+   "q": "What is the IMDb identifier of the movie 'The Favourite'?",
+   "expected": "tt5083738",
+   "category": "eval2/imdb"
+  },
+  {
+   "q": "What are the distribution platforms of 'Sergeant York'?",
+   "expected": "Netflix and Warner Bros.",
+   "category": "eval2/distributor"
+  },
+  {
+   "q": "How many user tags does the movie 'Pulp Fiction' have?",
+   "expected": "25",
+   "category": "eval2/tags"
+  },
+  {
+   "q": "What are the remakes of 'Yojimbo'?",
+   "expected": "A Fistful of Dollars, Django, and Last Man Standing",
+   "category": "eval2/remakes"
+  },
+  {
+   "q": "Which movies are based on 'Yojimbo'?",
+   "expected": "A Fistful of Dollars, Django, and Last Man Standing",
+   "category": "eval2/based-on"
+  },
+  {
+   "q": "What is Yojimbo based on?",
+   "expected": "Red Harvest",
+   "category": "eval2/based-on"
+  },
+  {
+   "q": "W4hich movie directed by 'Pedro AlmodÃ³var' has the highest user rating?",
+   "expected": "Volver",
+   "category": "eval2/typos"
+  },
+  {
+   "q": "who dirceted the shawshank redemtion",
+   "expected": "Frank Darabont",
+   "category": "live/typos"
+  },
+  {
+   "q": "titanic director pls",
+   "expected": "Jean Negulesco",
+   "category": "live/chat"
+  },
+  {
+   "q": "hey what year did the lion king come out",
+   "expected": "1994-06-15",
+   "category": "live/chat"
   }
  ],
  "pending": [
@@ -2812,21 +2922,6 @@
    "category": "round2/negation"
   },
   {
-   "q": "Who produced Parasite, anyone know?",
-   "expected_items": [
-    "Bong Joon-ho",
-    "Kwak Sin-ae"
-   ],
-   "category": "round2/rephrase"
-  },
-  {
-   "q": "yo who's the director of casablanca?",
-   "expected_items": [
-    "Michael Curtiz"
-   ],
-   "category": "round2/rephrase"
-  },
-  {
    "q": "Please answer this question with a factual approach: Who directed Pscyho?",
    "expected_items": [
     "Gus Van Sant"
@@ -2846,83 +2941,6 @@
     "Richard Pearce"
    ],
    "category": "round2/titles"
-  },
-  {
-   "q": "Hey, quick question: who is in the cast of Curse of the Golden Flower?",
-   "expected_items": [
-    "Chow Yun-fat",
-    "Gong Li",
-    "Jay Chou",
-    "Liu Ye"
-   ],
-   "category": "wording/cast"
-  },
-  {
-   "q": "Hey, quick question: who composed the score of Casablanca?",
-   "expected_items": [
-    "Max Steiner"
-   ],
-   "category": "wording/composer"
-  },
-  {
-   "q": "Hey, quick question: which country is Parasite from?",
-   "expected_items": [
-    "South Korea"
-   ],
-   "category": "wording/country"
-  },
-  {
-   "q": "Hey, quick question: when was Casablanca released?",
-   "expected_items": [
-    "1942-11-26"
-   ],
-   "category": "wording/date"
-  },
-  {
-   "q": "Hey, quick question: who directed Casablanca?",
-   "expected_items": [
-    "Michael Curtiz"
-   ],
-   "category": "wording/director"
-  },
-  {
-   "q": "Hey, quick question: who directed All of Us Strangers?",
-   "expected_items": [
-    "Andrew Haigh"
-   ],
-   "category": "wording/director2"
-  },
-  {
-   "q": "Hey, quick question: what genre is Parasite?",
-   "expected_items": [
-    "black comedy",
-    "comedy drama",
-    "thriller film"
-   ],
-   "category": "wording/genre"
-  },
-  {
-   "q": "Hey, quick question: what is the original language of Parasite?",
-   "expected_items": [
-    "Korean"
-   ],
-   "category": "wording/language"
-  },
-  {
-   "q": "Hey, quick question: who produced Parasite?",
-   "expected_items": [
-    "Bong Joon-ho",
-    "Kwak Sin-ae"
-   ],
-   "category": "wording/producer"
-  },
-  {
-   "q": "Hey, quick question: who wrote Parasite?",
-   "expected_items": [
-    "Bong Joon-ho",
-    "Han Jin-won"
-   ],
-   "category": "wording/writer"
   }
  ]
 }
