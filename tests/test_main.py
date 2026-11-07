@@ -92,10 +92,10 @@ def test_the_7b_is_the_first_model_choice():
     assert "7b" in MODEL_CANDIDATES[0]
 
 
-def test_build_handler_answers_recommendation_requests_with_the_stub():
+def test_build_handler_refuses_recommendation_requests_until_stage_4():
     graph = _tiny_graph()
     handler = build_handler(graph, build_engine(graph))
-    assert handler("Can you recommend a good thriller?", "room") == "[safe_in_scope] " + recsys.NOT_YET_REPLY
+    assert handler("Can you recommend a good thriller?", "room") == "[out_of_scope] " + recsys.NOT_YET_REPLY
 
 
 def test_deferred_handler_answers_loading_until_ready():

@@ -6,13 +6,38 @@ Contains no answering logic.
 """
 
 import atexit
+import contextlib
+import io
 import logging
+import re
 
 from speakeasypy import Speakeasy
 
 from config.settings import Settings
 
 logger = logging.getLogger(__name__)
+
+_TOKEN = re.compile(r"(session\s*token\W*)[A-Za-z0-9_\-]{8,}", re.IGNORECASE)
+
+
+def redact_session_token(text: str) -> str:
+    """`text` with any "Session token: <token>" value replaced by <hidden>."""
+    return _TOKEN.sub(r"\1<hidden>", text)
+
+
+class _RedactSessionToken(logging.Filter):
+    """speakeasypy logs the session token at login; logs get shared, the token shouldn't."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        redacted = redact_session_token(message)
+        if redacted != message:
+            record.msg, record.args = redacted, None
+        return True
+
+
+_SPEAKEASY_LOGGER = logging.getLogger("speakeasy")
+_SPEAKEASY_LOGGER.addFilter(_RedactSessionToken())
 
 
 class SpeakeasyConnection:
@@ -33,11 +58,13 @@ class SpeakeasyConnection:
         try:
             # Newer speakeasypy builds crash in `get_logger()` (missing `name`)
             # unless a logger is supplied, so always provide one.
-            client = Speakeasy(**kwargs, logger=logging.getLogger("speakeasy"))
+            client = Speakeasy(**kwargs, logger=_SPEAKEASY_LOGGER)
         except TypeError:
             # Older (pinned) builds may not accept a `logger` argument.
             client = Speakeasy(**kwargs)
-        client.login()
+        with contextlib.redirect_stdout(io.StringIO()):  # it print()s the session token
+            client.login()
+        logger.info("Logged in to Speakeasy.")
         self.client = client
         return client
 

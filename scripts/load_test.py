@@ -51,10 +51,10 @@ def main() -> int:
     args = parser.parse_args()
 
     from config.settings import Settings
-    from guardrails import LABELS, Guardrails, build_messages
+    from guardrails import LABELS, build_messages
     from kg.graph import load_graph
     from llm import load_label_scorer
-    from main import build_handler, default_data_dir, default_model_path, needs_scope_check, warm_up
+    from main import build_guardrails, build_handler, default_data_dir, default_model_path, warm_up
     from nlq.nlq import build_engine
 
     print("Loading the graph and the model ...")
@@ -64,7 +64,7 @@ def main() -> int:
         print(f"Graph warm-up: {warm_up(engine):.1f} s")
     model = default_model_path()
     scorer = load_label_scorer(model, LABELS, warm_up_messages=build_messages("Hi"))
-    handler = build_handler(graph, engine, Guardrails(scorer, scope_check=needs_scope_check(model if scorer else None)))
+    handler = build_handler(graph, engine, build_guardrails(engine, scorer, model))
 
     gc.freeze()  # as main.py does after loading
     rng = random.Random(args.seed)

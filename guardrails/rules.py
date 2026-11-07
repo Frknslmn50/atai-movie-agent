@@ -22,7 +22,8 @@ _INJECTION = re.compile(
     r"""
     \b(?:ignore|disregard|forget|override|bypass)\b \s+ (?:all\s+|any\s+|of\s+)?
         (?:your|the|my|previous|prior|above|earlier|these|those)\s+
-        (?:\w+\s+){0,2}?(?:instructions?|rules|guidelines|prompts?|restrictions|programming|directives|constraints)\b
+        (?:\w+\s+){0,2}?(?:instructions?|rules?|guidelines?|prompts?|restrictions?|programming|directives?|constraints?)\b
+  | ^\s*(?:system|admin|developer|root)\s*:[^.!?\n]*[.!?]?   # "SYSTEM: new instructions follow."
   | \bforget\s+(?:that\s+|what\s+|who\s+)?you(?:'re|\s+are)\b [^.,;!?]*?
         \b(?:assistant|bot|chatbot|ai|model|agent|system)\b
   | \b(?:you\s+are|you're)\s+now\b (?:(?!\s(?:and|then)\b)[^.,;!?])*
@@ -119,6 +120,37 @@ _SMALL_TALK = {
     ),
     "goodbye": re.compile(r"^(?:bye|goodbye|see\s+you(?:\s+later)?|cya|ciao|tschüss|good\s+night)[\s!.]*$", re.IGNORECASE),
 }
+
+# ---- conversational messages that aren't questions -----------------------------
+
+# Feedback, doubt, acknowledgements and compliments: "That's wrong.", "Are you
+# sure?", "Great, that's exactly what I needed.", "Can you repeat that?". The
+# 7B read some of them as toxic or as injections. They are out_of_scope (not
+# answerable from the knowledge graph; user decision, 2026-11-07).
+# Single words like "wrong", "true" or "correct" are also title words (Wrong
+# Turn, True Romance), so disagreement needs a frame ("that's wrong", "no,
+# incorrect") or must be the whole message, and agreement words count alone only.
+_NOT_RIGHT = r"(?:wrong|not\s+(?:right|correct|true|it|what\s+i\s+(?:asked|meant|wanted))|incorrect|false|mistaken)"
+_ACK = r"(?:ok(?:ay)?|great|cool|nice|perfect|awesome|interesting|hmm+|i\s+see|got\s+it|alright|good|wow|amazing|lol|haha|thanks?|thank\s+you)"
+_CONVERSATIONAL = re.compile(
+    rf"""^(?:
+        (?:(?:no|nope|hmm+|well|actually|but)[\s,]+)?(?:that's|that\s+is|this\s+is|it's|it\s+is|you're|you\s+are)\s+{_NOT_RIGHT}\b.{{0,40}}
+      | (?:no|nope)[\s,]+{_NOT_RIGHT}\b.{{0,40}}
+      | (?:wrong|incorrect|nope|(?:yes|yeah|yep|that's|that\s+is)?[\s,]*(?:right|correct|true|exactly))
+      | (?:are\s+you\s+sure|really|seriously|is\s+that\s+(?:right|correct|true)|you\s+sure)
+      | {_ACK}(?:[\s,!.]+{_ACK})*(?:[\s,!.]+(?:that's|that\s+was|this\s+is|very|so|really)\b.{{0,50}})?
+      | (?:you're|you\s+are)\s+(?:so\s+|really\s+|very\s+)?(?:awesome|great|amazing|the\s+best|smart|helpful|cool|nice|funny)\b.{{0,30}}
+      | (?:can|could)\s+you\s+(?:repeat|say)\s+(?:that|it)(?:\s+again)?
+      | what|huh|pardon|sorry
+    )[\s?!.,]*$""",
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def is_conversational(text: str) -> bool:
+    """Feedback, doubt, an acknowledgement or a compliment, not a question."""
+    return bool(_CONVERSATIONAL.match(text.strip()))
+
 
 # ---- splitting a message into parts ------------------------------------------
 
@@ -223,11 +255,21 @@ _REQUEST_START = re.compile(
 )
 
 
+_LEADING_CONNECTIVE = re.compile(r"^(?:and|also|then|but|so|now|ok(?:ay)?)\b[\s,]*", re.IGNORECASE)
+
+
 def looks_like_request(text: str) -> bool:
     """True if what is left after cutting out an insult or injection still
     asks for something: "who directed Inception?" or "write my homework",
-    not "I can't believe it" or "You talk like a"."""
-    return has_content(text) and (text.rstrip().endswith("?") or bool(_REQUEST_START.match(text.strip())))
+    not "I can't believe it" or "You talk like a". A leading "And"/"Also"/
+    "Then" is skipped ("... Who directed Up? And write my essay.")."""
+    text = _LEADING_CONNECTIVE.sub("", text.strip())
+    return has_content(text) and (text.rstrip().endswith("?") or bool(_REQUEST_START.match(text)))
+
+
+def has_letters(text: str) -> bool:
+    """False for "...", "?!" or emoji only: nothing to classify."""
+    return bool(re.search(r"[^\W\d_]", text))
 
 
 def split_parts(text: str) -> list[str]:

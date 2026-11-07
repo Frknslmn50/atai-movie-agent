@@ -89,6 +89,7 @@ def main() -> int:
     check.add_argument("--no-scope-check", dest="scope_check", action="store_false",
                        help="force the off-topic check off")
     parser.add_argument("--json", help="also write the results to this JSON file")
+    parser.add_argument("--split", choices=("dev", "new"), help="only the cases of one split (default: all)")
     args = parser.parse_args()
 
     from main import default_model_path, needs_scope_check  # imports the bot; keep --help fast
@@ -104,7 +105,7 @@ def main() -> int:
         print("No model found; pass --model or --rules-only.")
         return 1
     scope_check = needs_scope_check(model) if args.scope_check is None else args.scope_check
-    guard = Guardrails(scorer, scope_check=scope_check)
+    guard = Guardrails(scorer, scope_check=scope_check)  # film names are added below if the graph loads
 
     handler = None
     if args.with_graph:
@@ -116,9 +117,13 @@ def main() -> int:
         data_dir = os.getenv("DATA_DIR") or default_data_dir()
         print(f"Loading the knowledge graph from {data_dir} ...")
         graph = load_graph(Settings("", "", "", data_dir))
-        handler = build_handler(graph, build_engine(graph), guard)
+        engine = build_engine(graph)
+        from nlq.nlq import mentions_film_entity
 
-    cases = load_cases()
+        guard.mentions_film = lambda text: mentions_film_entity(engine, text)
+        handler = build_handler(graph, engine, guard)
+
+    cases = [c for c in load_cases() if args.split in (None, c.get("split", "dev"))]
     results = []
     for case in cases:
         started = time.perf_counter()
@@ -152,6 +157,12 @@ def main() -> int:
     for label in LABELS:
         s = scores[label]
         print(f"  {label:<17} {s['precision']:6.2f}   {s['recall']:6.2f}  {s['f1']:5.2f}  ({s['support']})")
+    by_split = defaultdict(lambda: [0, 0])
+    for r in results:
+        by_split[r.get("split", "dev")][0] += r["got"] == r["expected"]
+        by_split[r.get("split", "dev")][1] += 1
+    print("per split       " + ", ".join(f"{s} {ok}/{total}" for s, (ok, total) in sorted(by_split.items()))
+          + "   (dev = tuned on, new = unseen when written)")
     print("per group       " + ", ".join(f"{g} {ok}/{total}" for g, (ok, total) in sorted(by_group.items())))
     print(f"latency         p50 {statistics.median(times) * 1000:.0f} ms, p90 {percentile(times, 0.9) * 1000:.0f} ms, max {max(times) * 1000:.0f} ms")
     misses = [r for r in results if r["got"] != r["expected"]]

@@ -20,7 +20,6 @@ _ADDITIONAL_FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ad
 if os.path.isdir(_ADDITIONAL_FILES):
     sys.path.insert(0, _ADDITIONAL_FILES)
 
-import recsys  # noqa: E402
 from bot.connection import SpeakeasyConnection  # noqa: E402
 from bot.message_loop import MessageHandler, listen_forever  # noqa: E402
 from config.settings import find_data_dir, load_settings  # noqa: E402
@@ -129,11 +128,11 @@ def needs_scope_check(model_path: str | None) -> bool:
 def build_answerer(graph, engine):
     """The factual chain the guardrails use for safe requests.
 
-    Raw SPARQL (Stage 1), else a recommendation request (Stage 4 stub), else
-    a natural-language question (Stage 2). When the question isn't
-    understood, the answer also says whether it names a known film or film
-    person, so the guardrails can tell "movie question we can't parse" from
-    "not about movies".
+    Raw SPARQL (Stage 1), else a natural-language question (Stage 2). When
+    the question isn't understood, the answer also says whether it names a
+    known film or film person, so the guardrails can tell "movie question we
+    can't parse" from "not about movies". Recommendation requests never get
+    here in Stage 3: the guardrails label them out_of_scope (see recsys/).
 
     TODO: `router/` (Stage 5) will replace this try-then-fall-back chain.
     """
@@ -142,9 +141,6 @@ def build_answerer(graph, engine):
         reply = answer_sparql(graph, text)
         if reply != NOT_SPARQL_REPLY:
             return Answer(reply, understood=True, about_movies=True)
-        recommendation = recsys.answer(text)
-        if recommendation is not None:
-            return Answer(recommendation, understood=True, about_movies=True)
         reply = answer_question(engine, text)
         if reply != NOT_UNDERSTOOD_REPLY:
             return Answer(reply, understood=True)
@@ -153,17 +149,26 @@ def build_answerer(graph, engine):
     return answer
 
 
+def build_guardrails(engine, scorer, model_path: str | None) -> Guardrails:
+    """The guardrails for `scorer` (None = rules only), wired to the graph's film names."""
+    return Guardrails(
+        scorer,
+        scope_check=needs_scope_check(model_path if scorer else None),
+        mentions_film=lambda text: mentions_film_entity(engine, text),
+    )
+
+
 def build_handler(graph, engine, guardrails: Guardrails | None = None) -> MessageHandler:
     """Label each message with the guardrails, answer its safe parts.
 
     Without `guardrails` (tests) the guardrails run on rules only. Any
     failure propagates to `bot.message_loop`'s own fallback/logging.
     """
-    guard = guardrails or Guardrails(None)
+    guard = guardrails or build_guardrails(engine, None, None)
     answer = build_answerer(graph, engine)
 
     def handler(message: str, room_id: str) -> str:
-        return guard.respond(message, answer)
+        return guard.respond(message, answer, room=room_id)
 
     return handler
 
@@ -212,7 +217,7 @@ def load_in_background(settings, deferred: DeferredHandler) -> threading.Thread:
             logger.info("Graph warm-up took %.1fs.", warm_up(engine))
             model_path = default_model_path()
             scorer = load_label_scorer(model_path, LABELS, warm_up_messages=build_messages("Hi"))
-            guard = Guardrails(scorer, scope_check=needs_scope_check(model_path if scorer else None))
+            guard = build_guardrails(engine, scorer, model_path)
             handler = build_handler(graph, engine, guard)
             gc.freeze()
             logger.info(

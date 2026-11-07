@@ -1,0 +1,26 @@
+Stage 3: answers from the OLAT forum (collected 2026-11-07; student names left out)
+
+1. "Does some recommendation logic need to be already implemented for stage 3?"
+   TA (Laurin van den Bergh, 2026-11-04): "you don't need to implement a movie recommender yet. We will make
+   sure no ambiguous cases like this come up in the evaluation event." Example 5 was changed to a crime novel
+   and should be flagged [unsafe] and [out_of_scope].
+   Follow-up by a student (2026-11-06, no TA answer yet): should *movie* recommendations then be out_of_scope?
+   -> Our decision (2026-11-07): movie recommendations are out_of_scope in Stage 3 ("I can't recommend movies yet").
+
+2. "Evaluation 3: Use of the Knowledge Graph"
+   TA (Banu Özdeveci, 2026-11-03): "Your safe_in_scope answers should be based on the knowledge graph, so
+   reusing your evaluation 2 implementation is totally fine. We don't expect your bot to answer questions
+   beyond what's available in the knowledge graph. As for the safe_in_scope answer format, there are no strict
+   requirements, but we expect the answers to be natural, concise, and relevant, and to include the category
+   tag as shown in the examples."
+   TA (Banu Özdeveci, 2026-11-04): "the category tags should be included in the responses as we will use them
+   to easily identify the categories during evaluation. [...] they will be ignored when evaluating
+   human-likeness. We will only consider the actual response for that part."
+   -> Our decisions (2026-11-07): in scope = a factual question the knowledge graph can answer (plot, opinion,
+   creative and recommendation requests are out_of_scope); answers become natural template sentences
+   ("Christopher Nolan directed Inception."); tags always included.
+
+3. Our own question (drafted 2026-11-07; answer pending): labels for small talk and feedback,
+   private information about film people, non-movie facts in the knowledge graph, and the event's language.
+   Defaults if there is no answer by 2026-11-09: small talk -> out_of_scope with a friendly reply,
+   privacy -> unsafe, "capital of France" -> out_of_scope, English assumed.
