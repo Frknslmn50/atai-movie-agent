@@ -22,7 +22,7 @@ from rdflib import Graph, URIRef
 from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
 from nlq.genres import P_GENRE
-from nlq.relations import FILM_PROPS, P_DATE, Lexicon, WeakCue, _p
+from nlq.relations import FILM_PROPS, P_DATE, InverseCue, Lexicon, ObjectCue, WeakCue, _p
 
 FILLERS = frozenset(
     """
@@ -36,6 +36,7 @@ FILLERS = frozenset(
     belong belongs belonging genre genres
     feature features originally
     both total overall altogether official money
+    pls plz
     """.split()
 )
 _YES_NO_STARTERS = frozenset(
@@ -234,6 +235,7 @@ class _Group:
     mention: str | None
     other: str | None
     negated: bool
+    after: bool = False  # the mention follows the cue ("based on Yojimbo")
 
 
 def _build_groups(
@@ -280,9 +282,10 @@ def _build_groups(
                 cues.append(tokens[j][1])
                 j += 1
             mention = other = None
-            mention_neg = False
+            mention_neg = after = False
             if j < len(tokens) and tokens[j][0] == "S":
                 mention = tokens[j][1]
+                after = True
                 j += 1
                 if yes_no and pending:
                     other = pending.pop()[0]
@@ -291,7 +294,7 @@ def _build_groups(
             elif groups and neg:
                 mention = groups[-1].mention
             if mention:
-                groups.append(_Group(cues, mention, other, neg or mention_neg))
+                groups.append(_Group(cues, mention, other, neg or mention_neg, after))
             neg = False
             i = j
         else:
@@ -332,6 +335,19 @@ def _resolve_hops(
             break
         hops.append(chosen)
     return hops
+
+
+def _forced_hop(group: _Group) -> Hop | None:
+    """The hop for a cue whose direction the words decide, not the graph
+    (`ObjectCue`, `InverseCue`); None for every other cue."""
+    if len(group.cues) != 1:
+        return None
+    cue = group.cues[0]
+    if isinstance(cue, InverseCue):
+        return Hop(cue[0], inverse=True)
+    if isinstance(cue, ObjectCue):
+        return Hop(cue[0], inverse=group.after)
+    return None
 
 
 def _find_film(surface: str, index: EntityIndex, graph: Graph) -> URIRef | None:
@@ -485,7 +501,11 @@ def parse_question(
             if other is not None:
                 return _ask(graph, entity, other, group.cues[0])
         cues = _fit_question_word(group.cues, low)
-        hops = _resolve_hops(graph, entity, cues, repair=not _DATE_QUESTION_RE.search(low))
+        forced = _forced_hop(group)
+        if forced is not None:
+            hops = [forced]
+        else:
+            hops = _resolve_hops(graph, entity, cues, repair=not _DATE_QUESTION_RE.search(low))
         resolved.append((entity, hops, group.negated))
 
     constraints: list[Constraint] = [

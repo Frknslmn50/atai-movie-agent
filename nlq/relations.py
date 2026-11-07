@@ -21,10 +21,27 @@ from nlq.genres import GenreIndex
 
 WDT = "http://www.wikidata.org/prop/direct/"
 DDIS_RATING = URIRef("http://ddis.ch/atai/rating")
+# User tags from the course dataset ("neo_noir", "satire"): plain strings.
+DDIS_TAG = URIRef("http://ddis.ch/atai/tag")
 
 
 def _p(pid: str) -> URIRef:
     return URIRef(WDT + pid)
+
+
+class ObjectCue(tuple):
+    """A relation cue whose direction follows the word order.
+
+    The graph can't decide "based on" alone: Yojimbo is based on a novel
+    *and* films are based on Yojimbo. A mention after the cue is the source
+    ("films based on Yojimbo": the answer is the subject); a mention before
+    it is the film ("what is Yojimbo based on": the answer is the object).
+    """
+
+
+class InverseCue(tuple):
+    """A relation cue whose mention is always the object: "remakes of Yojimbo"
+    are the films based on Yojimbo, never what Yojimbo is based on."""
 
 
 P_DIRECTOR = _p("P57")
@@ -37,15 +54,16 @@ P_ORIGIN = _p("P495")
 P_CITIZEN = _p("P27")
 P_LANGUAGE = _p("P364")
 P_BOX_OFFICE = _p("P2142")
+P_BASED_ON = _p("P144")
 
 # Properties whose subject is a film: searches over them are limited to films.
 FILM_PROPS = {
     _p(n)
     for n in (
         "P57 P58 P162 P161 P136 P495 P364 P86 P344 P1040 P272 P750 "
-        "P840 P915 P577 P2142 P921"
+        "P840 P915 P577 P2142 P921 P144"
     ).split()
-} | {DDIS_RATING}
+} | {DDIS_RATING, DDIS_TAG}
 
 # (alternative properties, phrases/regexes). Longest phrase wins on overlap.
 _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
@@ -107,7 +125,7 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
         ],
     ),
     ((P_LANGUAGE, _p("P1412")), ["original languages?", "languages?", "speaks?", "spoken", "spoke"]),
-    ((_p("P345"),), ["imdb ids?", "imdb"]),
+    ((_p("P345"),), ["imdb (?:ids?|identifiers?|numbers?|codes?)", "imdb"]),
     ((_p("P86"),), [
         "composed by", "composers?", "composed", "music by", "music", "score",
         "soundtracks?", "(?:wrote|write|writes|written) (?:the )?(?:music|score|soundtrack)",
@@ -118,7 +136,10 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
         "production compan(?:y|ies)", "studios?", "compan(?:y|ies)(?: that)? (?:produced|made)",
     ]),
     ((_p("P1657"),), ["mpaa (?:film )?ratings?", "mpa (?:film )?ratings?"]),
-    ((_p("P750"),), ["distributed by", "distributors?", "distributed"]),
+    ((_p("P750"),), [
+        "distributed by", "distributors?", "distributed",
+        "distribution (?:platforms?|compan(?:y|ies)|partners?)", "distribut(?:es|ing)",
+    ]),
     (
         (_p("P840"),),
         [
@@ -145,6 +166,12 @@ _RELATION_CUES: list[tuple[tuple[URIRef, ...], list[str]]] = [
     ((_p("P21"),), ["gender", "sex"]),
     ((_p("P69"),), ["educated at", "studied at", "alma mater", "universit(?:y|ies)"]),
     ((DDIS_RATING,), ["ratings?", "rated", "(?:user|average|imdb|audience) (?:ratings?|scores?)"]),
+    ((DDIS_TAG,), ["(?:user )?tags?", "tagged(?: as| with)?"]),
+    # "What is Yojimbo based on?" asks for the source; "Which films are based
+    # on Yojimbo?" for the films made from it (see ObjectCue).
+    (ObjectCue((P_BASED_ON,)), ["based on", "adapted from", "adaptations? of"]),
+    # A remake is always a film based on the named one: "the remakes of Yojimbo".
+    (InverseCue((P_BASED_ON,)), ["remakes?(?: of)?", "remade(?: as)?"]),
 ]
 
 # (regex, property, direction)

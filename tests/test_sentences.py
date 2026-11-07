@@ -178,6 +178,14 @@ def test_other_counts_and_lists():
     assert to_sentence(listing, ["A", "B"], 2, label) == "These films match: A and B."
 
 
+def test_films_based_on_a_film_agree_in_number():
+    based_on = Search([Constraint(_p("P144"), _e("Q1"))])
+    assert to_sentence(based_on, ["Remake"], 1, label) == "Remake is based on Inception."
+    assert to_sentence(based_on, ["A", "B"], 2, label) == "A and B are based on Inception."
+    counted = Search([Constraint(_p("P144"), _e("Q1"))], count=True)
+    assert to_sentence(counted, ["1"], 1, label) == "1 film is based on Inception."
+
+
 def test_genre_questions_pick_a_or_an():
     assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q40")), [True], 1, label) == "Yes, Inception is an action film."
     assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q41")), [False], 1, label) == "No, Inception isn't a comedy film."
