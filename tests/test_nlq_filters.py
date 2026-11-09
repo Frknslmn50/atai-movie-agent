@@ -123,7 +123,7 @@ def test_thresholds_find_the_films(engine):  # noqa: F811
         "The matching film is Inception."
     )
     assert answer(engine, "Which films have a box office below $500?", natural=True) == (
-        "I couldn't find an answer to that."
+        "I couldn't find any films matching that in my movie database."
     )
 
 

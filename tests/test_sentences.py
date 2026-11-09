@@ -10,9 +10,9 @@ from rdflib import URIRef
 
 import nlq.nlq
 from nlq.intents import Ask, Constraint, Hop, Lookup, Search
-from nlq.nlq import answer
+from nlq.nlq import ANSWERED, NO_ANSWER, NOT_UNDERSTOOD, answer, answer_with_status
 from nlq.relations import DDIS_RATING, P_GENRE
-from nlq.sentences import join, to_sentence
+from nlq.sentences import join, no_answer_sentence, to_sentence
 from tests.test_nlq import engine  # noqa: F401  (the shared small-graph fixture)
 
 WD = "http://www.wikidata.org/entity/"
@@ -200,3 +200,64 @@ def test_answers_that_are_not_films_are_not_called_films():
 def test_genre_questions_pick_a_or_an():
     assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q40")), [True], 1, label) == "Yes, Inception is an action film."
     assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q41")), [False], 1, label) == "No, Inception isn't a comedy film."
+
+
+# ---- when the graph has no answer ------------------------------------------------
+
+
+def test_a_missing_value_says_what_is_missing():
+    assert no_answer_sentence(Lookup(_e("Q1"), [Hop(DDIS_RATING)]), label) == (
+        "I don't have a rating for Inception in my movie database."
+    )
+    assert no_answer_sentence(Lookup(_e("Q1"), [Hop(_p("P344"))]), label) == (
+        "I don't have the director of photography of Inception in my movie database."
+    )
+    assert no_answer_sentence(Lookup(_e("Q1"), [Hop(_p("P161"))]), label) == (
+        "I don't have the cast of Inception in my movie database."
+    )
+    assert no_answer_sentence(Search([Constraint(P_GENRE, _e("Q41"))]), label) == (
+        "I couldn't find any films matching that in my movie database."
+    )
+
+
+def test_zero_counts_read_naturally():
+    assert to_sentence(Search([Constraint(P_GENRE, _e("Q41"))], count=True), ["0"], 1, label) == (
+        "I couldn't find any films matching your question in my movie database."
+    )
+    assert to_sentence(Lookup(_e("Q1"), [Hop(_p("P166"))], count=True), ["0"], 1, label) == (
+        "I don't have any awards for Inception in my movie database."
+    )
+
+
+def test_answer_with_status(engine):  # noqa: F811
+    assert answer_with_status(engine, "Who directed Inception?", natural=True) == (
+        "Christopher Nolan directed Inception.", ANSWERED
+    )
+    # Dunkirk has no composer in the small graph.
+    assert answer_with_status(engine, "Who composed the music for Dunkirk?", natural=True) == (
+        "I don't have the composer of Dunkirk in my movie database.", NO_ANSWER
+    )
+    assert answer_with_status(engine, "asdf qwer zxcv")[1] == NOT_UNDERSTOOD
+    # The Stage 2 template keeps its plain reply for the regression set.
+    assert answer_with_status(engine, "Who composed the music for Dunkirk?") == (
+        "I couldn't find an answer to that.", NO_ANSWER
+    )
+
+
+def test_a_missing_role_is_not_answered_with_another_role(engine):  # noqa: F811
+    # Greta Gerwig directed Barbie but produced nothing in the small graph:
+    # the answer must not quietly switch to the films she directed.
+    reply = answer(engine, "How many films did Greta Gerwig produce?", natural=True)
+    assert reply == "I couldn't find any films matching your question in my movie database."
+    assert "Barbie" not in answer(engine, "Which films did Greta Gerwig produce?", natural=True)
+
+
+def test_irregular_plurals():
+    names = {WD + "Q7": "Francis Ford Coppola", WDT + "P40": "child", WDT + "P17": "country"}
+    by_name = lambda uri: names.get(str(uri), label(uri))  # noqa: E731
+    assert to_sentence(Lookup(_e("Q7"), [Hop(_p("P40"))]), ["Sofia", "Roman"], 2, by_name) == (
+        "The children of Francis Ford Coppola are Sofia and Roman."
+    )
+    assert to_sentence(Lookup(_e("Q7"), [Hop(_p("P40"))]), ["Sofia"], 1, by_name) == (
+        "The child of Francis Ford Coppola is Sofia."
+    )

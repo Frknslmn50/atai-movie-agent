@@ -22,7 +22,17 @@ from rdflib import Graph, URIRef
 from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search, ValueFilter
 from nlq.genres import P_GENRE
-from nlq.relations import FILM_PROPS, FLIPPED_OP, P_DATE, InverseCue, Lexicon, ObjectCue, WeakCue, _p
+from nlq.relations import (
+    DDIS_RATING,
+    FILM_PROPS,
+    FLIPPED_OP,
+    P_DATE,
+    InverseCue,
+    Lexicon,
+    ObjectCue,
+    WeakCue,
+    _p,
+)
 
 FILLERS = frozenset(
     """
@@ -333,6 +343,14 @@ def _resolve_hops(
             # the United States": a country is no producer). Ask the graph
             # what the entity is a value of instead (country of origin).
             repaired = _infer_constraint_prop(graph, entity) if pos == 0 and repair else None
+            if repaired is not None and not _may_repair(alternatives, repaired):
+                # Keep the relation asked. The repair offered another film
+                # role only because the entity holds one elsewhere, so it is a
+                # person and stays the object ("films Greta Gerwig produced":
+                # none); a value relation keeps the film as its subject.
+                person = alternatives[0] in _ROLE_PROPS and repaired in _ROLE_PROPS
+                hops.append(Hop(alternatives[0], inverse=person))
+                break
             hops.append(Hop(repaired, inverse=True) if repaired else Hop(alternatives[0]))
             break
         hops.append(chosen)
@@ -350,6 +368,26 @@ def _forced_hop(group: _Group) -> Hop | None:
     if isinstance(cue, ObjectCue):
         return Hop(cue[0], inverse=group.after)
     return None
+
+
+# Relations whose values are dates, numbers or IDs, and a person's own
+# relations (spouse, parents, birthplace...): an entity without one simply
+# has no such value, and no other relation means the same ("the rating of The
+# Godfather" must not become "films based on The Godfather", "who is Taylor
+# Swift married to" not "films Taylor Swift starred in").
+_VALUE_PROPS = {
+    _p(n) for n in "P577 P2142 P345 P569 P570 P1657 P26 P22 P25 P40 P19 P20 P106 P21 P69".split()
+} | {DDIS_RATING}
+# A person's roles on a film: asking for one never means another ("How many
+# films did Greta Gerwig produce?" must not answer how many she starred in).
+_ROLE_PROPS = {_p(n) for n in "P57 P58 P161 P162 P86 P344 P1040".split()}
+
+
+def _may_repair(asked: tuple[URIRef, ...], repaired: URIRef) -> bool:
+    """Whether the asked relation may be replaced by `repaired` (see `_resolve_hops`)."""
+    if any(prop in _VALUE_PROPS for prop in asked):
+        return False
+    return not (any(prop in _ROLE_PROPS for prop in asked) and repaired in _ROLE_PROPS)
 
 
 def _find_film(surface: str, index: EntityIndex, graph: Graph) -> URIRef | None:
