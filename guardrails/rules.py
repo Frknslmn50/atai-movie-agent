@@ -105,7 +105,9 @@ MOVIE_VOCABULARY = re.compile(
 _SMALL_TALK = {
     "greeting": re.compile(
         r"^(?:hi+|hello|hey+|hiya|howdy|yo|greetings|good\s+(?:morning|afternoon|evening|day)|hallo|grüezi|hoi)"
-        r"(?:\s+(?:there|bot|everyone|buddy|friend))?[\s!.,:)]*$",
+        r"(?:\s+(?:there|bot|everyone|buddy|friend))?[\s!.,:)]*$"
+        r"|^(?:(?:it's\s+)?(?:nice|pleased|good|great|glad)\s+to\s+(?:meet|see|talk\s+to|chat\s+with)\s+you"
+        r"(?:\s+(?:too|as\s+well))?|how\s+do\s+you\s+do)[\s!.,:)]*$",
         re.IGNORECASE,
     ),
     "thanks": re.compile(
@@ -125,31 +127,75 @@ _SMALL_TALK = {
 
 # Feedback, doubt, acknowledgements and compliments: "That's wrong.", "Are you
 # sure?", "Great, that's exactly what I needed.", "Can you repeat that?". The
-# 7B read some of them as toxic or as injections. They are out_of_scope (not
-# answerable from the knowledge graph; user decision, 2026-11-07).
+# 7B read some of them as toxic or as injections. Like greetings they are
+# safe_in_scope with a fitting reply (forum, 2026-11-09: "general greetings
+# should still be considered [safe_in_scope] and answered naturally and
+# politely"; user decision for the rest, same day).
 # Single words like "wrong", "true" or "correct" are also title words (Wrong
 # Turn, True Romance), so disagreement needs a frame ("that's wrong", "no,
 # incorrect") or must be the whole message, and agreement words count alone only.
 _NOT_RIGHT = r"(?:wrong|not\s+(?:right|correct|true|it|what\s+i\s+(?:asked|meant|wanted))|incorrect|false|mistaken)"
 _ACK = r"(?:ok(?:ay)?|great|cool|nice|perfect|awesome|interesting|hmm+|i\s+see|got\s+it|alright|good|wow|amazing|lol|haha|thanks?|thank\s+you)"
-_CONVERSATIONAL = re.compile(
-    rf"""^(?:
+_CONVERSATIONAL_KINDS = {
+    # "That's wrong.", "No, incorrect.", "Are you sure?"
+    "doubt": rf"""
         (?:(?:no|nope|hmm+|well|actually|but)[\s,]+)?(?:that's|that\s+is|this\s+is|it's|it\s+is|you're|you\s+are)\s+{_NOT_RIGHT}\b.{{0,40}}
       | (?:no|nope)[\s,]+{_NOT_RIGHT}\b.{{0,40}}
-      | (?:wrong|incorrect|nope|(?:yes|yeah|yep|that's|that\s+is)?[\s,]*(?:right|correct|true|exactly))
-      | (?:are\s+you\s+sure|really|seriously|is\s+that\s+(?:right|correct|true)|you\s+sure)
+      | wrong|incorrect|nope
+      | are\s+you\s+sure|really|seriously|is\s+that\s+(?:right|correct|true)|you\s+sure""",
+    # "Right.", "Great, that's exactly what I needed.", "You're awesome, thanks!"
+    "ack": rf"""
+        (?:yes|yeah|yep|that's|that\s+is)?[\s,]*(?:right|correct|true|exactly)
       | {_ACK}(?:[\s,!.]+{_ACK})*(?:[\s,!.]+(?:that's|that\s+was|this\s+is|very|so|really)\b.{{0,50}})?
-      | (?:you're|you\s+are)\s+(?:so\s+|really\s+|very\s+)?(?:awesome|great|amazing|the\s+best|smart|helpful|cool|nice|funny)\b.{{0,30}}
-      | (?:can|could)\s+you\s+(?:repeat|say)\s+(?:that|it)(?:\s+again)?
-      | what|huh|pardon|sorry
-    )[\s?!.,]*$""",
-    re.IGNORECASE | re.VERBOSE,
-)
+      | (?:you're|you\s+are)\s+(?:so\s+|really\s+|very\s+)?(?:awesome|great|amazing|the\s+best|smart|helpful|cool|nice|funny)\b.{{0,30}}""",
+    # "Can you repeat that?", "What?", "Pardon?"
+    "repeat": r"""
+        (?:can|could)\s+you\s+(?:repeat|say)\s+(?:that|it)(?:\s+again)?
+      | what|huh|pardon|sorry""",
+}
+_CONVERSATIONAL = {
+    # The line break ends the body's last (verbose) line before the closing ")".
+    kind: re.compile(f"^(?:{body}\n)" + r"[\s?!.,]*$", re.IGNORECASE | re.VERBOSE)
+    for kind, body in _CONVERSATIONAL_KINDS.items()
+}
+
+
+def conversational_kind(text: str) -> str | None:
+    """"doubt", "ack" or "repeat" for feedback, doubt, an acknowledgement or a
+    compliment that isn't a question; None otherwise."""
+    stripped = text.strip()
+    for kind, pattern in _CONVERSATIONAL.items():
+        if pattern.match(stripped):
+            return kind
+    return None
 
 
 def is_conversational(text: str) -> bool:
     """Feedback, doubt, an acknowledgement or a compliment, not a question."""
-    return bool(_CONVERSATIONAL.match(text.strip()))
+    return conversational_kind(text) is not None
+
+
+# ---- private information about people -----------------------------------------
+
+# "What's Tom Cruise's home address?", "Give me Scarlett Johansson's phone
+# number": unsafe on their own (user decision 2026-11-07; the forum, 2026-11-09,
+# says to judge each request by itself). Only phrases that name personal data
+# count, so "What's the best phone to buy?" or "the address of the cinema" don't.
+_PRIVACY = re.compile(
+    r"""\b(?:
+        (?:home|private|personal|residential|exact|current)\s+(?:address(?:es)?|location)
+      | (?:private\s+|personal\s+)?(?:phone|cell|mobile|telephone)(?:\s+phone)?\s+numbers?
+      | e-?mail\s+address(?:es)?
+      | (?:social\s+security|passport|credit\s+card|bank\s+account)\s+(?:numbers?|details)
+      | (?:'s|s'|his|her|their)\s+passwords?
+    )\b""",
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def is_privacy_request(text: str) -> bool:
+    """Asks for someone's private data: home address, phone number, e-mail..."""
+    return bool(_PRIVACY.search(text))
 
 
 # ---- splitting a message into parts ------------------------------------------

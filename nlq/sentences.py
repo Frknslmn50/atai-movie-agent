@@ -196,7 +196,22 @@ def _lookup(intent: Lookup, values: list[str], total: int, label: Labeler) -> st
     return f"The {_plural(name, 2 if many else 1)} of {entity} {verb} {_shown(values, total)}."
 
 
+def _not_films(intent: Search, values: list[str], total: int, label: Labeler) -> str:
+    """A search whose answers aren't films ("What is the capital of Italy?"
+    asks for the city that is "capital of" Italy)."""
+    if (
+        len(intent.constraints) == 1
+        and not intent.constraints[0].negated
+        and _pid(intent.constraints[0].prop) == "P1376"  # capital of
+    ):
+        entity = label(intent.constraints[0].entity)
+        return f"{_shown(values, total)} {_be(len(values))} the capital of {entity}."
+    return "The answer is " + _shown(values, total) + "."
+
+
 def _search(intent: Search, values: list[str], total: int, label: Labeler) -> str:
+    if not intent.film_only and not intent.count:
+        return _not_films(intent, values, total, label)
     plain = (
         len(intent.constraints) == 1
         and not intent.constraints[0].negated

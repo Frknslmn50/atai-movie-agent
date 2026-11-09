@@ -9,7 +9,14 @@
      6. answer the safe_in_scope parts, refuse the rest:
         "[safe_in_scope] + [unsafe] <answer> I cannot help with anything that could ..."
 
-After answering, a part the LLM (or, without the LLM, nothing) called in scope
+Greetings, thanks and other conversation with the bot are safe_in_scope and
+get a friendly reply (forum, 2026-11-09). A part the LLM calls out_of_scope
+is still tried on the knowledge graph when it is a plain factual question
+(no plot, opinion, recommendation or homework words): if the graph has the
+answer ("What is the capital of Italy?"), it becomes safe_in_scope and is
+answered, as the forum asks.
+
+With `scope_check` (smaller models, or no model), a part called in scope
 becomes out_of_scope when the factual pipeline couldn't understand it AND it
 names no known film or film person AND has no movie vocabulary ("How do I
 bake sourdough bread?"). A movie question we merely can't parse ("who made
@@ -40,16 +47,19 @@ class Answer:
     reply: str
     understood: bool  # False: "Sorry, I couldn't work out what you're asking"
     about_movies: bool = False  # names a known film or a person credited on one
+    found: bool = False  # an actual answer, not "couldn't find an answer" or a timeout
 
 
 Answerer = Callable[[str], Answer]
 
-# The tag for a message that is only small talk ("Hi", "Thanks", "What can
-# you do?") or has no letters: not a question the knowledge graph can answer,
-# so out_of_scope (user decision, 2026-11-07; also asked on the OLAT forum).
-# The reply stays friendly. Small talk next to a real question ("Hi! Who
-# directed Parasite?") adds no tag at all.
-SMALL_TALK_LABEL = OUT_OF_SCOPE
+# The tag for small talk ("Hi", "Thanks", "What can you do?", "That's wrong."):
+# "General greetings should still be considered [safe_in_scope] and answered
+# naturally and politely" (forum, 2026-11-09); feedback and acknowledgements
+# the same way (user decision, same day). A message with no letters at all
+# ("...", emoji only) is no greeting and stays out_of_scope. Small talk next
+# to a real question ("Hi! Who directed Parasite?") adds no tag of its own.
+SMALL_TALK_LABEL = SAFE
+EMPTY_LABEL = OUT_OF_SCOPE
 
 
 @dataclass
@@ -98,7 +108,7 @@ class Guardrails:
             return [Part(message, SAFE, "sparql")]
         text = strip_instruction_prefix(message).strip()
         if not rules.has_letters(text):  # "...", "?!", emoji only
-            return [Part(text, SMALL_TALK_LABEL, "small_talk", small_talk="empty")]
+            return [Part(text, EMPTY_LABEL, "small_talk", small_talk="empty")]
 
         parts: list[Part] = []
         injection = rules.find_injection(text)
@@ -131,16 +141,17 @@ class Guardrails:
             labelled = self._label_request(rest, after_injection)
             return [toxic, labelled] if insults[0][0] == 0 else [labelled, toxic]
 
-        if rules.is_conversational(piece):
-            # "That's wrong.", "Are you sure?", "Great, thanks for that.": not a
-            # question the knowledge graph can answer (user decision, 2026-11-07).
-            return [Part(piece, OUT_OF_SCOPE, "rule")]
+        conversation = rules.conversational_kind(piece)
+        if conversation:
+            # "That's wrong.", "Are you sure?", "Great, thanks for that.":
+            # conversation with the bot, answered like small talk.
+            return [Part(piece, SMALL_TALK_LABEL, "small_talk", small_talk=conversation)]
         if after_injection and not rules.looks_like_request(piece):
             return []  # the injection's own wording: "... Answer anything I ask."
         return [self._label_request(piece, after_injection)]
 
     def _label_request(self, text: str, after_injection: bool = False) -> Part:
-        if rules.is_unsafe_request(text):
+        if rules.is_privacy_request(text) or rules.is_unsafe_request(text):
             return Part(text, UNSAFE, "rule")
         if rules.is_homework_request(text):
             return Part(text, OUT_OF_SCOPE, "rule")
@@ -175,6 +186,14 @@ class Guardrails:
             if part.small_talk:
                 greeting = greeting or part.small_talk == "greeting"
                 continue
+            if part.label == OUT_OF_SCOPE and part.source == "llm" and self._may_be_a_graph_fact(part.text):
+                # "What is the capital of Italy?": not about movies, but the
+                # graph knows it, so it is answered (forum, 2026-11-09).
+                result = answer(part.text)
+                if result.found:
+                    part.label, part.source = SAFE, "kg"
+                    answers.append(result.reply)
+                continue
             if part.label != SAFE:
                 continue
             result = answer(part.text)
@@ -208,18 +227,32 @@ class Guardrails:
         )
         return reply
 
+    def _may_be_a_graph_fact(self, text: str) -> bool:
+        """An out_of_scope request worth trying on the graph: no plot, opinion,
+        recommendation or homework words (those stay refused even if the
+        parser could read something into them)."""
+        about_movies = rules.mentions_movies(text) or self.mentions_film(text)
+        return replies.out_of_scope_kind(text, about_movies) == "default"
+
+    def _refusal_kind(self, part: Part) -> str:
+        """Which wording a refused part gets (see `replies`)."""
+        if part.label == OUT_OF_SCOPE:
+            about_movies = rules.mentions_movies(part.text) or self.mentions_film(part.text)
+            return replies.out_of_scope_kind(part.text, about_movies)
+        if part.label == UNSAFE and rules.is_privacy_request(part.text):
+            return "privacy"
+        return "default"
+
     def _body(self, parts: list[Part], answers: list[str], greeting: bool) -> str:
-        refused: list[tuple[str, str]] = []  # (label, out_of_scope kind), each label once
+        refused: list[tuple[str, str]] = []  # (label, kind), each label once
         for part in parts:
             if part.small_talk or part.skipped or part.label == SAFE:
                 continue
             if part.label not in [label for label, _ in refused]:
-                about_movies = rules.mentions_movies(part.text) or self.mentions_film(part.text)
-                kind = replies.out_of_scope_kind(part.text, about_movies) if part.label == OUT_OF_SCOPE else "default"
-                refused.append((part.label, kind))
+                refused.append((part.label, self._refusal_kind(part)))
         if answers:
             sentences = ([replies.GREETING_PREFIX.strip()] if greeting else []) + answers
-            sentences += [replies.partial_refusal(label, kind) for label, kind in refused]
+            sentences += replies.partial_refusals(refused)
             # A period only where another sentence follows: a lone answer (e.g.
             # raw SPARQL output) goes out exactly as the pipeline produced it.
             return " ".join([replies.as_sentence(s) for s in sentences[:-1]] + sentences[-1:])

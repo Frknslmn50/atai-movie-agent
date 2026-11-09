@@ -186,6 +186,17 @@ def test_films_based_on_a_film_agree_in_number():
     assert to_sentence(counted, ["1"], 1, label) == "1 film is based on Inception."
 
 
+def test_answers_that_are_not_films_are_not_called_films():
+    italy = Search([Constraint(_p("P1376"), _e("Italy"))], film_only=False)
+    names = {WD + "Italy": "Italy", WD + "France": "France"}
+    by_name = lambda uri: names.get(str(uri), label(uri))  # noqa: E731
+    assert to_sentence(italy, ["Rome"], 1, by_name) == "Rome is the capital of Italy."
+    france = Search([Constraint(_p("P1376"), _e("France"))], film_only=False)
+    assert to_sentence(france, ["Paris", "Bordeaux"], 2, by_name) == "Paris and Bordeaux are the capital of France."
+    other = Search([Constraint(_p("P31"), _e("Q5"))], film_only=False)
+    assert to_sentence(other, ["A", "B"], 2, by_name) == "The answer is A and B."
+
+
 def test_genre_questions_pick_a_or_an():
     assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q40")), [True], 1, label) == "Yes, Inception is an action film."
     assert to_sentence(Ask(_e("Q1"), P_GENRE, _e("Q41")), [False], 1, label) == "No, Inception isn't a comedy film."
