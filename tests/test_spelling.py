@@ -56,6 +56,10 @@ def test_real_first_words_stay(text):
         ("When was Alien relased?", "When was Alien released?"),
         ("Who is the directer of Heat?", "Who is the director of Heat?"),
         ("WHO DIRCETED JAWS", "WHO DIRECTED JAWS"),
+        ("Which horor films did John Carpenter direct?", "Which horror films did John Carpenter direct?"),
+        ("Which comdey films came out in 1999?", "Which comedy films came out in 1999?"),
+        ("Is Alien a thriler?", "Is Alien a thriller?"),
+        ("Which documentries are about war?", "Which documentaries are about war?"),
     ],
 )
 def test_relation_word_typos(typed, fixed):
@@ -69,6 +73,10 @@ def test_relation_word_typos(typed, fixed):
         "When was it dated?",  # short words have too many real neighbours
         "Which movies did Nolan direct?",
         "Who wrote the screenplay?",
+        "Which eastern european films won awards?",  # one letter from "western": not a genre typo
+        "Who directed Horror Express?",
+        "What are the best horrors?",
+        "Who starred in the movie Hours?",
     ],
 )
 def test_other_words_stay(text):

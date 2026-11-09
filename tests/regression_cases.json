@@ -2714,6 +2714,11 @@
    "q": "Which films grossed more than $2.5 billion?",
    "expected": "Avatar and Avengers: Endgame",
    "category": "eval2/thresholds"
+  },
+  {
+   "q": "Please answer this question with a factual approach: Which horor films did John Carpenter direct?",
+   "expected": "Village of the Damned, In the Mouth of Madness, Body Bags, Prince of Darkness, Christine, Memoirs of an Invisible Man, The Fog, They Live, The Thing, and Halloween",
+   "category": "round2/genre"
   }
  ],
  "pending": [
@@ -2878,21 +2883,6 @@
     "High Anxiety",
     "Life Stinks",
     "Young Frankenstein"
-   ],
-   "category": "round2/genre"
-  },
-  {
-   "q": "Please answer this question with a factual approach: Which horor films did John Carpenter direct?",
-   "expected_items": [
-    "Christine",
-    "Halloween",
-    "In the Mouth of Madness",
-    "Memoirs of an Invisible Man",
-    "Prince of Darkness",
-    "The Fog",
-    "The Thing",
-    "They Live",
-    "Village of the Damned"
    ],
    "category": "round2/genre"
   },
