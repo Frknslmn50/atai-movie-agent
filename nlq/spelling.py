@@ -6,7 +6,8 @@ to text that can't be meant literally:
 - garbled accents ("AlmodÃ³var" -> "Almodóvar"): UTF-8 text that was decoded
   as Latin-1/Windows-1252 somewhere on its way;
 - a typo in the question word ("W4hich", "Whcih" -> "Which");
-- a typo in a relation word ("dirceted" -> "directed", "stared" -> "starred");
+- a typo in a relation or genre word ("dirceted" -> "directed", "horor" ->
+  "horror");
 - chat around the question ("hey,", "quick question:", "pls", "thanks").
 
 Typos in titles and names are left alone here: entity linking already
@@ -38,6 +39,18 @@ _CUE_WORDS = frozenset(
     rating ratings movies remake remakes
     """.split()
 )
+# Genre words ("Which horor films did John Carpenter direct?"). These may be
+# corrected from 5 letters on ("horor"). Left out on purpose: genre words one
+# letter from everyday words (western/eastern, action/auction,
+# mystery/mastery, fiction/friction, sports/spots, crime/prime).
+_GENRE_WORDS = frozenset(
+    """
+    horror horrors comedy comedies documentary documentaries musical musicals thriller
+    thrillers romance romantic animated animation fantasy adventure biographical
+    biography superhero satire parody parodies slasher zombie mockumentary science
+    """.split()
+)
+_KNOWN = _CUE_WORDS | _GENRE_WORDS
 
 _LEADING_CHAT = re.compile(
     r"^\s*(?:(?:(?:hey|hi|hello)(?: there)?|yo|ok(?:ay)?|so|um+|uh+|quick question)\b[\s,!.:;-]*)+",
@@ -110,17 +123,18 @@ def fix_question_word(text: str) -> str:
 
 
 def fix_cue_typos(text: str) -> str:
-    """"who dirceted X" -> "who directed X". Capitalised words after the
-    first are left alone: they are likely part of a title."""
+    """"who dirceted X" -> "who directed X", "horor films" -> "horror films".
+    Capitalised words after the first are left alone: they are likely part
+    of a title."""
 
     def fix(m: re.Match) -> str:
         token = m.group()
         low = token.lower()
-        if len(low) < 6 or not low.isalpha() or low in _CUE_WORDS:
+        if len(low) < 5 or not low.isalpha() or low in _KNOWN:
             return token
         if m.start() > 0 and token[:1].isupper() and not token.isupper():
             return token
-        fixed = _closest(low, _CUE_WORDS)
+        fixed = _closest(low, _KNOWN if len(low) >= 6 else _GENRE_WORDS)
         return _same_case(fixed, token) if fixed else token
 
     return _WORD.sub(fix, text)

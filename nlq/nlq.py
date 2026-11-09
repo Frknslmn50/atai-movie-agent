@@ -23,7 +23,7 @@ from nlq.entities import (
 from nlq.intents import Lookup, Search
 from nlq.parser import parse_question
 from nlq.relations import Lexicon
-from nlq.sentences import Labeler, graph_labeler, to_sentence
+from nlq.sentences import Labeler, graph_labeler, no_answer_sentence, to_sentence
 from nlq.spelling import tidy_question
 from nlq.sparql_builder import build_query
 
@@ -206,19 +206,63 @@ def _to_reply(intent, result: QueryResult, label: Labeler | None = None) -> str:
         return plain
 
 
-def _answer_once(engine: NlqEngine, question: str, any_case: bool = False, natural: bool = False) -> str:
+def _answer_once(
+    engine: NlqEngine, question: str, any_case: bool = False, natural: bool = False
+) -> tuple[str, object]:
+    """(reply, intent); the intent is None when the question wasn't understood."""
     intent = parse_question(question, engine.graph, engine.index, engine.lexicon, any_case)
     if intent is None:
-        return NOT_UNDERSTOOD_REPLY
+        return NOT_UNDERSTOOD_REPLY, None
     classes = engine.movie_classes
-    if isinstance(intent, Search) and (intent.sort or intent.years or intent.not_years):
+    if isinstance(intent, Search) and (intent.sort or intent.years or intent.not_years or intent.filters):
         # A film series has the date of its first film and no rating of its
         # own, so date and rating questions only consider single films.
         classes = engine.index.film_classes
     query = build_query(intent, classes)
     logger.info("NLQ %r -> %s", question, query.replace("\n", " "))
     result = run_query(engine.graph, query, timeout=QUERY_TIMEOUT_SECONDS)
-    return _to_reply(intent, result, graph_labeler(engine.graph) if natural else None)
+    return _to_reply(intent, result, graph_labeler(engine.graph) if natural else None), intent
+
+
+# What `answer_with_status` says about a reply.
+ANSWERED, NO_ANSWER, NOT_UNDERSTOOD, TIMED_OUT = "answered", "no_answer", "not_understood", "timeout"
+
+
+def answer_with_status(engine: NlqEngine, question: str, natural: bool = False) -> tuple[str, str]:
+    """`answer`, plus whether it found something: (reply, ANSWERED |
+    NO_ANSWER | NOT_UNDERSTOOD | TIMED_OUT). Never raises.
+
+    With `natural=True` a question that was understood but has no answer in
+    the graph says what is missing ("I don't have a rating for The Godfather
+    in my movie database."), instead of NO_ANSWER_REPLY.
+    """
+    try:
+        question = tidy_question(strip_instruction_prefix(question))
+        if question[1:].islower() or question.isupper():
+            reply, intent = _answer_once(engine, question, any_case=True, natural=natural)
+            if reply not in (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY):
+                return reply, ANSWERED
+        reply, intent = _answer_once(engine, question, natural=natural)
+        if reply == NOT_UNDERSTOOD_REPLY:
+            return reply, NOT_UNDERSTOOD
+        if reply == NO_ANSWER_REPLY:
+            if natural:
+                reply = _no_answer_sentence(intent, engine)
+            return reply, NO_ANSWER
+        return reply, ANSWERED
+    except SparqlTimeoutError:
+        return TIMEOUT_REPLY, TIMED_OUT
+    except Exception:
+        logger.exception("NLQ failed for %r", question)
+        return NOT_UNDERSTOOD_REPLY, NOT_UNDERSTOOD
+
+
+def _no_answer_sentence(intent, engine: NlqEngine) -> str:
+    try:
+        return no_answer_sentence(intent, graph_labeler(engine.graph))
+    except Exception:
+        logger.exception("Could not phrase the missing answer for %r", intent)
+        return NO_ANSWER_REPLY
 
 
 def answer(engine: NlqEngine, question: str, natural: bool = False) -> str:
@@ -234,15 +278,4 @@ def answer(engine: NlqEngine, question: str, natural: bool = False) -> str:
     slips are cleaned up first (`nlq.spelling`: garbled accents, typos in the
     question word and relation words, "hey"/"pls" around the question).
     """
-    try:
-        question = tidy_question(strip_instruction_prefix(question))
-        if question[1:].islower() or question.isupper():
-            reply = _answer_once(engine, question, any_case=True, natural=natural)
-            if reply not in (NOT_UNDERSTOOD_REPLY, NO_ANSWER_REPLY):
-                return reply
-        return _answer_once(engine, question, natural=natural)
-    except SparqlTimeoutError:
-        return TIMEOUT_REPLY
-    except Exception:
-        logger.exception("NLQ failed for %r", question)
-        return NOT_UNDERSTOOD_REPLY
+    return answer_with_status(engine, question, natural)[0]

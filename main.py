@@ -25,10 +25,10 @@ from bot.message_loop import MessageHandler, listen_forever  # noqa: E402
 from config.settings import find_data_dir, load_settings  # noqa: E402
 from guardrails import LABELS, Answer, Guardrails, build_messages  # noqa: E402
 from kg.graph import GRAPH_FILENAME, load_graph  # noqa: E402
-from kg.sparql import NOT_SPARQL_REPLY, TIMEOUT_REPLY  # noqa: E402
+from kg.sparql import NOT_SPARQL_REPLY  # noqa: E402
 from kg.sparql import answer as answer_sparql  # noqa: E402
 from llm import find_model, load_label_scorer  # noqa: E402
-from nlq.nlq import NO_ANSWER_REPLY, NOT_UNDERSTOOD_REPLY, build_engine, mentions_film_entity  # noqa: E402
+from nlq.nlq import ANSWERED, NOT_UNDERSTOOD, answer_with_status, build_engine, mentions_film_entity  # noqa: E402
 from nlq.nlq import answer as answer_question  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -141,9 +141,9 @@ def build_answerer(graph, engine):
         reply = answer_sparql(graph, text)
         if reply != NOT_SPARQL_REPLY:
             return Answer(reply, understood=True, about_movies=True, found=True)
-        reply = answer_question(engine, text, natural=True)
-        if reply != NOT_UNDERSTOOD_REPLY:
-            return Answer(reply, understood=True, found=reply not in (NO_ANSWER_REPLY, TIMEOUT_REPLY))
+        reply, status = answer_with_status(engine, text, natural=True)
+        if status != NOT_UNDERSTOOD:
+            return Answer(reply, understood=True, found=status == ANSWERED)
         return Answer(reply, understood=False, about_movies=mentions_film_entity(engine, text))
 
     return answer

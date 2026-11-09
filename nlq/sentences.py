@@ -24,6 +24,7 @@ as 1 January, so rewriting them would invent a day (user decision).
 
 from __future__ import annotations
 
+import re
 from typing import Callable, Sequence
 
 from rdflib import Graph, URIRef
@@ -122,8 +123,15 @@ def _name(prop: URIRef, label: Labeler) -> str:
     return _NAMES.get(_pid(prop)) or _NAMES.get(str(prop)) or label(prop)
 
 
+_IRREGULAR_PLURALS = {"child": "children", "person": "people", "country": "countries", "company": "companies"}
+
+
 def _plural(word: str, n: int) -> str:
-    return word if n == 1 or word.endswith("s") else word + "s"
+    if n == 1 or word.endswith("s"):
+        return word
+    head, _, last = word.rpartition(" ")
+    plural = _IRREGULAR_PLURALS.get(last, last + "s")
+    return f"{head} {plural}" if head else plural
 
 
 def _films(n: int) -> str:
@@ -156,6 +164,32 @@ def to_sentence(intent: Intent, values: Sequence, total: int, label: Labeler) ->
     return _finish(sentence)
 
 
+# Relation names that read better in "I don't have the ... of X".
+_MISSING_NAMES = {
+    "P57": "director", "P58": "screenwriter", "P162": "producer", "P86": "composer",
+    "P161": "cast", "P166": "awards", "P1411": "nominations", "P136": "genres",
+    "P569": "date of birth", "P570": "date of death", "P19": "place of birth", "P20": "place of death",
+    "P26": "spouse", "P577": "release date", "P2142": "box office",
+}
+
+
+def no_answer_sentence(intent: Intent, label: Labeler) -> str:
+    """What to say when the question was understood but the graph has no
+    answer: "I don't have a rating for The Godfather in my movie database."
+    (only ~2,200 films have a rating), instead of a bare "couldn't find"."""
+    if isinstance(intent, Lookup) and len(intent.hops) == 1 and not intent.hops[0].inverse:
+        prop, entity = intent.hops[0].prop, label(intent.entity)
+        if str(prop) == str(DDIS_RATING):
+            return f"I don't have a rating for {entity} in my movie database."
+        name = _MISSING_NAMES.get(_pid(prop)) or _name(prop, label)
+        if not re.fullmatch(r"P\d+", name):  # a relation without a readable name
+            return f"I don't have the {name} of {entity} in my movie database."
+        return f"I couldn't find that for {entity} in my movie database."
+    if isinstance(intent, Search) and intent.film_only:
+        return "I couldn't find any films matching that in my movie database."
+    return "I couldn't find that in my movie database."
+
+
 def _finish(sentence: str) -> str:
     """No double stop after a title that ends in one: "... starred in Mamma Mia!." -> "...Mia!"."""
     if len(sentence) > 1 and sentence.endswith(".") and sentence[-2] in ".!?":
@@ -186,6 +220,8 @@ def _lookup(intent: Lookup, values: list[str], total: int, label: Labeler) -> st
     name = _name(prop, label)
     if intent.count:
         n = int(values[0])
+        if n == 0:
+            return f"I don't have any {_plural(name, 2)} for {entity} in my movie database."
         return f"{entity} has {n} {_plural(name, n)}."
     values = _readable(prop, values)
     template = _FORWARD.get(_pid(prop))
@@ -215,12 +251,14 @@ def _search(intent: Search, values: list[str], total: int, label: Labeler) -> st
     plain = (
         len(intent.constraints) == 1
         and not intent.constraints[0].negated
-        and not (intent.sort or intent.years or intent.not_years or intent.exclude)
+        and not (intent.sort or intent.years or intent.not_years or intent.exclude or intent.filters)
     )
     templates = _INVERSE.get(_pid(intent.constraints[0].prop)) if plain else None
 
     if intent.count:
         n = int(values[0])
+        if n == 0:
+            return "I couldn't find any films matching your question in my movie database."
         if templates:
             return templates[1].format(
                 entity=label(intent.constraints[0].entity), count=_films(n), be=_be(n)

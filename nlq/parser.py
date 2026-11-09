@@ -20,9 +20,19 @@ from dataclasses import dataclass
 from rdflib import Graph, URIRef
 
 from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
-from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
+from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search, ValueFilter
 from nlq.genres import P_GENRE
-from nlq.relations import FILM_PROPS, P_DATE, InverseCue, Lexicon, ObjectCue, WeakCue, _p
+from nlq.relations import (
+    DDIS_RATING,
+    FILM_PROPS,
+    FLIPPED_OP,
+    P_DATE,
+    InverseCue,
+    Lexicon,
+    ObjectCue,
+    WeakCue,
+    _p,
+)
 
 FILLERS = frozenset(
     """
@@ -59,6 +69,8 @@ _P_CAST = _p("P161")
 _DATE_PROPS = {_p("P569"), _p("P570")}
 _PLACE_PROPS = {_p("P19"), _p("P20")}
 _NO_LINK = URIRef("urn:atai:no-link")
+# "not released after X" means released on or before X.
+_NEGATED_OP = FLIPPED_OP
 _DATE_QUESTION_RE = re.compile(r"^\W*when\b|\b(?:what|which) (?:year|date)\b")
 
 
@@ -331,6 +343,14 @@ def _resolve_hops(
             # the United States": a country is no producer). Ask the graph
             # what the entity is a value of instead (country of origin).
             repaired = _infer_constraint_prop(graph, entity) if pos == 0 and repair else None
+            if repaired is not None and not _may_repair(alternatives, repaired):
+                # Keep the relation asked. The repair offered another film
+                # role only because the entity holds one elsewhere, so it is a
+                # person and stays the object ("films Greta Gerwig produced":
+                # none); a value relation keeps the film as its subject.
+                person = alternatives[0] in _ROLE_PROPS and repaired in _ROLE_PROPS
+                hops.append(Hop(alternatives[0], inverse=person))
+                break
             hops.append(Hop(repaired, inverse=True) if repaired else Hop(alternatives[0]))
             break
         hops.append(chosen)
@@ -348,6 +368,26 @@ def _forced_hop(group: _Group) -> Hop | None:
     if isinstance(cue, ObjectCue):
         return Hop(cue[0], inverse=group.after)
     return None
+
+
+# Relations whose values are dates, numbers or IDs, and a person's own
+# relations (spouse, parents, birthplace...): an entity without one simply
+# has no such value, and no other relation means the same ("the rating of The
+# Godfather" must not become "films based on The Godfather", "who is Taylor
+# Swift married to" not "films Taylor Swift starred in").
+_VALUE_PROPS = {
+    _p(n) for n in "P577 P2142 P345 P569 P570 P1657 P26 P22 P25 P40 P19 P20 P106 P21 P69".split()
+} | {DDIS_RATING}
+# A person's roles on a film: asking for one never means another ("How many
+# films did Greta Gerwig produce?" must not answer how many she starred in).
+_ROLE_PROPS = {_p(n) for n in "P57 P58 P161 P162 P86 P344 P1040".split()}
+
+
+def _may_repair(asked: tuple[URIRef, ...], repaired: URIRef) -> bool:
+    """Whether the asked relation may be replaced by `repaired` (see `_resolve_hops`)."""
+    if any(prop in _VALUE_PROPS for prop in asked):
+        return False
+    return not (any(prop in _ROLE_PROPS for prop in asked) and repaired in _ROLE_PROPS)
 
 
 def _find_film(surface: str, index: EntityIndex, graph: Graph) -> URIRef | None:
@@ -453,6 +493,7 @@ def parse_question(
     limit = None
     years: list[tuple[str, int]] = []
     not_years: list[list[tuple[str, int]]] = []
+    filters: list[ValueFilter] = []
     pos = 0
     for span in spans:
         items.append(("S", low[pos : span.start]))
@@ -477,6 +518,17 @@ def parse_question(
                 not_years.append(list(span.payload))
             else:
                 years.extend(span.payload)
+        elif span.kind == "date":
+            _absorb_year_context(items)
+            payload = span.payload
+            if _negates_year(items):
+                if len(payload) != 1:
+                    return None  # "not released in March 2027": no single filter says that
+                payload = [(_NEGATED_OP[payload[0][0]], payload[0][1])]
+            filters.extend(ValueFilter(P_DATE, op, day, "date") for op, day in payload)
+        elif span.kind == "threshold":
+            prop, op, value = span.payload  # a negation in front is already applied
+            filters.append(ValueFilter(prop, op, value, "number"))
     items.append(("S", low[pos:]))
     if any(i[0] == "C" and not isinstance(i[1], WeakCue) for i in items):
         # A weak cue ("made") is only filler next to a stronger relation word.
@@ -522,7 +574,7 @@ def parse_question(
             return None
         constraints.append(Constraint(found[1], found[0], negated))
 
-    modifiers = bool(count or sort or limit or years or not_years)
+    modifiers = bool(count or sort or limit or years or not_years or filters)
     single_lookup = (
         len(resolved) == 1
         and not constraints
@@ -532,6 +584,7 @@ def parse_question(
         and not sort
         and not years
         and not not_years
+        and not filters
         and not (count and resolved[0][1][0].inverse)
     )
     if single_lookup:
@@ -546,13 +599,13 @@ def parse_question(
         return None
 
     film_only = (
-        bool(sort or count or years or not_years)
+        bool(sort or count or years or not_years or filters)
         or any(c.prop in FILM_PROPS for c in constraints)
         or bool(re.search(r"\b(movie|film)s?\b", low))
     )
     if sort and limit is None:
         limit = 1
-    return Search(constraints, film_only, count, sort, limit, years, exclude, not_years)
+    return Search(constraints, film_only, count, sort, limit, years, exclude, not_years, filters)
 
 
 def _fit_question_word(cues: list[tuple[URIRef, ...]], low: str) -> list[tuple[URIRef, ...]]:
