@@ -211,7 +211,7 @@ def _answer_once(engine: NlqEngine, question: str, any_case: bool = False, natur
     if intent is None:
         return NOT_UNDERSTOOD_REPLY
     classes = engine.movie_classes
-    if isinstance(intent, Search) and (intent.sort or intent.years or intent.not_years):
+    if isinstance(intent, Search) and (intent.sort or intent.years or intent.not_years or intent.filters):
         # A film series has the date of its first film and no rating of its
         # own, so date and rating questions only consider single films.
         classes = engine.index.film_classes

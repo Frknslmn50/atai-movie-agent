@@ -234,6 +234,67 @@ _YEAR_RE = re.compile(
 _DECADE_RE = re.compile(
     r"\b(?:(?:in|from|of|during)\s+)?(?:the\s+)?(?:(\d{3})0|(?<!\d)'?([3-9])0)'?s\b"
 )
+# Exact dates and months: "after 2027-03-01", "on March 5, 2016", "in March
+# 2027", "between 2020-01-01 and 2020-03-01". The year patterns above also
+# match the year inside them ("after 2027"); the longer date span wins.
+_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        "january february march april may june july august september october november december".split(), 1
+    )
+}
+_MONTH = "|".join(sorted(set(_MONTHS) | {m[:3] for m in _MONTHS} | {"sept"}, key=len, reverse=True))
+_DAY = r"\d{1,2}(?:st|nd|rd|th)?"
+_DATE = (
+    rf"\d{{4}}-\d{{1,2}}-\d{{1,2}}"
+    rf"|(?:{_MONTH})\.?\s+{_DAY},?\s+\d{{4}}"
+    rf"|{_DAY}\s+(?:of\s+)?(?:{_MONTH})\.?,?\s+\d{{4}}"
+    rf"|(?:{_MONTH})\.?,?\s+(?:of\s+)?\d{{4}}"
+)
+_DATE_RANGE_RE = re.compile(
+    rf"\b(?:between|from)\s+(?:the\s+)?({_DATE})\s+(?:and|to|until|till|through|-)\s+(?:the\s+)?({_DATE})(?!\d)"
+)
+_DATE_RE = re.compile(
+    rf"\b(after|since|before|prior to|until|till|through|up to|by|on|in|from|during|of)\s+(?:the\s+)?({_DATE})(?!\d)"
+)
+# (operator for the first day, operator for the last day) of the date named.
+_DATE_OPS = {
+    "after": [(">", "end")], "since": [(">=", "start")], "from": [(">=", "start")],
+    "before": [("<", "start")], "prior to": [("<", "start")],
+    "until": [("<=", "end")], "till": [("<=", "end")], "through": [("<=", "end")],
+    "up to": [("<=", "end")], "by": [("<=", "end")],
+    "on": [(">=", "start"), ("<=", "end")], "in": [(">=", "start"), ("<=", "end")],
+    "during": [(">=", "start"), ("<=", "end")], "of": [(">=", "start"), ("<=", "end")],
+}
+
+
+def date_bounds(text: str) -> tuple[str, str]:
+    """First and last day ("YYYY-MM-DD") of a date or month named in `text`.
+
+    A month's last day is written as day 31: dates are compared as strings,
+    so "2027-02-31" still sorts after every real day of February.
+    """
+    text = text.lower()
+    iso = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", text)
+    if iso:
+        day = f"{int(iso[1]):04d}-{int(iso[2]):02d}-{int(iso[3]):02d}"
+        return day, day
+    year = int(re.search(r"\d{4}", text).group())
+    month_word = re.search(rf"\b({_MONTH})\b", text).group(1)
+    month = _MONTHS.get(month_word) or next(n for name, n in _MONTHS.items() if name.startswith(month_word[:3]))
+    day_match = re.search(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th)?(?!\d)", re.sub(r"\d{4}", "", text))
+    if day_match:
+        day = f"{year:04d}-{month:02d}-{int(day_match[1]):02d}"
+        return day, day
+    return f"{year:04d}-{month:02d}-01", f"{year:04d}-{month:02d}-31"
+
+
+def _date_payload(op_word: str, date_text: str) -> list[tuple[str, str]]:
+    start, end = date_bounds(date_text)
+    bounds = {"start": start, "end": end}
+    return [(op, bounds[which]) for op, which in _DATE_OPS[op_word]]
+
+
 _YEAR_OPS = {
     "after": ">", "since": ">=", "before": "<", "prior to": "<",
     "until": "<=", "through": "<=", "up to": "<=", "by": "<=",
@@ -270,7 +331,7 @@ class Span:
 
     start: int
     end: int
-    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year" | "genre"
+    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year" | "date" | "genre"
     payload: object = None
     priority: int = 0
 
@@ -339,6 +400,11 @@ class Lexicon:
         for m in _YEAR_RE.finditer(text):
             payload = [(_YEAR_OPS[m.group(1)], int(m.group(2)))]
             found.append(Span(m.start(), m.end(), "year", payload, 0))
+        for m in _DATE_RANGE_RE.finditer(text):
+            payload = [(">=", date_bounds(m.group(1))[0]), ("<=", date_bounds(m.group(2))[1])]
+            found.append(Span(m.start(), m.end(), "date", payload, 0))
+        for m in _DATE_RE.finditer(text):
+            found.append(Span(m.start(), m.end(), "date", _date_payload(m.group(1), m.group(2)), 0))
         for m in _DECADE_RE.finditer(text):
             start = int(m.group(1)) * 10 if m.group(1) else 1900 + int(m.group(2)) * 10
             found.append(Span(m.start(), m.end(), "year", [(">=", start), ("<", start + 10)], 0))

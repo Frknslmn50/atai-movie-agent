@@ -215,7 +215,7 @@ def _search(intent: Search, values: list[str], total: int, label: Labeler) -> st
     plain = (
         len(intent.constraints) == 1
         and not intent.constraints[0].negated
-        and not (intent.sort or intent.years or intent.not_years or intent.exclude)
+        and not (intent.sort or intent.years or intent.not_years or intent.exclude or intent.filters)
     )
     templates = _INVERSE.get(_pid(intent.constraints[0].prop)) if plain else None
 

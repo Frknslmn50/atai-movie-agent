@@ -1,10 +1,12 @@
 """Turn a structured `Intent` into a SPARQL query string."""
 
+import re
+
 from rdflib import URIRef
 
 from nlq.entities import FILM, INSTANCE_OF, SUBCLASS_OF
 from nlq.genres import P_GENRE
-from nlq.intents import Ask, Intent, Lookup, Search
+from nlq.intents import Ask, Intent, Lookup, Search, ValueFilter
 from nlq.relations import P_DATE
 
 _PREFIXES = (
@@ -67,6 +69,26 @@ def _film_patterns(film_classes: frozenset[URIRef]) -> list[str]:
     return [f"?s {_u(INSTANCE_OF)} ?filmClass .", f"FILTER(?filmClass IN ({members}))"]
 
 
+_OPS = {"<", "<=", ">", ">=", "=", "!="}
+_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _value_filter(value_filter: ValueFilter, var: str) -> list[str]:
+    """`?s <prop> var` plus its comparison. Stored dates mix xsd:date and
+    xsd:dateTime, so a date compares by its first ten characters."""
+    if value_filter.op not in _OPS:
+        raise ValueError(f"unknown operator {value_filter.op!r}")
+    lines = [f"?s {_u(value_filter.prop)} {var} ."]
+    if value_filter.kind == "date":
+        day = str(value_filter.value)
+        if not _DAY.fullmatch(day):
+            raise ValueError(f"not a date: {day!r}")
+        lines.append(f'FILTER(SUBSTR(STR({var}), 1, 10) {value_filter.op} "{day}")')
+    else:
+        lines.append(f"FILTER({var} {value_filter.op} {float(value_filter.value)!r})")
+    return lines
+
+
 def _search(intent: Search, film_classes: frozenset[URIRef]) -> str:
     lines = []
     for c in intent.constraints:
@@ -86,6 +108,8 @@ def _search(intent: Search, film_classes: frozenset[URIRef]) -> str:
     for k, group in enumerate(intent.not_years):
         cond = " && ".join(f"YEAR(?not_date{k}) {op} {year}" for op, year in group)
         lines.append(f"FILTER NOT EXISTS {{ ?s {_u(P_DATE)} ?not_date{k} . FILTER({cond}) }}")
+    for k, value_filter in enumerate(intent.filters):
+        lines += _value_filter(value_filter, f"?value{k}")
 
     order = ""
     if intent.sort:

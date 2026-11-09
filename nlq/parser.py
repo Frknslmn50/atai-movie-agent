@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from rdflib import Graph, URIRef
 
 from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
-from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search
+from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search, ValueFilter
 from nlq.genres import P_GENRE
 from nlq.relations import FILM_PROPS, P_DATE, InverseCue, Lexicon, ObjectCue, WeakCue, _p
 
@@ -59,6 +59,8 @@ _P_CAST = _p("P161")
 _DATE_PROPS = {_p("P569"), _p("P570")}
 _PLACE_PROPS = {_p("P19"), _p("P20")}
 _NO_LINK = URIRef("urn:atai:no-link")
+# "not released after X" means released on or before X.
+_NEGATED_OP = {"<": ">=", "<=": ">", ">": "<=", ">=": "<", "=": "!=", "!=": "="}
 _DATE_QUESTION_RE = re.compile(r"^\W*when\b|\b(?:what|which) (?:year|date)\b")
 
 
@@ -453,6 +455,7 @@ def parse_question(
     limit = None
     years: list[tuple[str, int]] = []
     not_years: list[list[tuple[str, int]]] = []
+    filters: list[ValueFilter] = []
     pos = 0
     for span in spans:
         items.append(("S", low[pos : span.start]))
@@ -477,6 +480,14 @@ def parse_question(
                 not_years.append(list(span.payload))
             else:
                 years.extend(span.payload)
+        elif span.kind == "date":
+            _absorb_year_context(items)
+            payload = span.payload
+            if _negates_year(items):
+                if len(payload) != 1:
+                    return None  # "not released in March 2027": no single filter says that
+                payload = [(_NEGATED_OP[payload[0][0]], payload[0][1])]
+            filters.extend(ValueFilter(P_DATE, op, day, "date") for op, day in payload)
     items.append(("S", low[pos:]))
     if any(i[0] == "C" and not isinstance(i[1], WeakCue) for i in items):
         # A weak cue ("made") is only filler next to a stronger relation word.
@@ -522,7 +533,7 @@ def parse_question(
             return None
         constraints.append(Constraint(found[1], found[0], negated))
 
-    modifiers = bool(count or sort or limit or years or not_years)
+    modifiers = bool(count or sort or limit or years or not_years or filters)
     single_lookup = (
         len(resolved) == 1
         and not constraints
@@ -532,6 +543,7 @@ def parse_question(
         and not sort
         and not years
         and not not_years
+        and not filters
         and not (count and resolved[0][1][0].inverse)
     )
     if single_lookup:
@@ -546,13 +558,13 @@ def parse_question(
         return None
 
     film_only = (
-        bool(sort or count or years or not_years)
+        bool(sort or count or years or not_years or filters)
         or any(c.prop in FILM_PROPS for c in constraints)
         or bool(re.search(r"\b(movie|film)s?\b", low))
     )
     if sort and limit is None:
         limit = 1
-    return Search(constraints, film_only, count, sort, limit, years, exclude, not_years)
+    return Search(constraints, film_only, count, sort, limit, years, exclude, not_years, filters)
 
 
 def _fit_question_word(cues: list[tuple[URIRef, ...]], low: str) -> list[tuple[URIRef, ...]]:

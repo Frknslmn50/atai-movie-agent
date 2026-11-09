@@ -2659,6 +2659,31 @@
    "q": "hey what year did the lion king come out",
    "expected": "1994-06-15",
    "category": "live/chat"
+  },
+  {
+   "q": "Which movies were released after 2027-03-01?",
+   "expected": "Four Daughters Vol. 2 and La maternal 2",
+   "category": "eval2/dates"
+  },
+  {
+   "q": "Which movies were released on 2016-01-23?",
+   "expected": "Manchester by the Sea",
+   "category": "eval2/dates"
+  },
+  {
+   "q": "Which films came out on January 23, 2016?",
+   "expected": "Manchester by the Sea",
+   "category": "eval2/dates"
+  },
+  {
+   "q": "Which movies were released in March 2027?",
+   "expected": "La maternal 2",
+   "category": "eval2/dates"
+  },
+  {
+   "q": "Which movies came out between 2026-06-01 and 2026-12-31?",
+   "expected": "The Little Church That Could Reloaded",
+   "category": "eval2/dates"
   }
  ],
  "pending": [
