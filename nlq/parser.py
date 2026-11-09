@@ -22,7 +22,7 @@ from rdflib import Graph, URIRef
 from nlq.entities import EntityIndex, is_film, link_entity, rank_candidates
 from nlq.intents import Ask, Constraint, Hop, Intent, Lookup, Search, ValueFilter
 from nlq.genres import P_GENRE
-from nlq.relations import FILM_PROPS, P_DATE, InverseCue, Lexicon, ObjectCue, WeakCue, _p
+from nlq.relations import FILM_PROPS, FLIPPED_OP, P_DATE, InverseCue, Lexicon, ObjectCue, WeakCue, _p
 
 FILLERS = frozenset(
     """
@@ -60,7 +60,7 @@ _DATE_PROPS = {_p("P569"), _p("P570")}
 _PLACE_PROPS = {_p("P19"), _p("P20")}
 _NO_LINK = URIRef("urn:atai:no-link")
 # "not released after X" means released on or before X.
-_NEGATED_OP = {"<": ">=", "<=": ">", ">": "<=", ">=": "<", "=": "!=", "!=": "="}
+_NEGATED_OP = FLIPPED_OP
 _DATE_QUESTION_RE = re.compile(r"^\W*when\b|\b(?:what|which) (?:year|date)\b")
 
 
@@ -488,6 +488,9 @@ def parse_question(
                     return None  # "not released in March 2027": no single filter says that
                 payload = [(_NEGATED_OP[payload[0][0]], payload[0][1])]
             filters.extend(ValueFilter(P_DATE, op, day, "date") for op, day in payload)
+        elif span.kind == "threshold":
+            prop, op, value = span.payload  # a negation in front is already applied
+            filters.append(ValueFilter(prop, op, value, "number"))
     items.append(("S", low[pos:]))
     if any(i[0] == "C" and not isinstance(i[1], WeakCue) for i in items):
         # A weak cue ("made") is only filler next to a stronger relation word.

@@ -295,6 +295,65 @@ def _date_payload(op_word: str, date_text: str) -> list[tuple[str, str]]:
     return [(op, bounds[which]) for op, which in _DATE_OPS[op_word]]
 
 
+# Number comparisons on ratings and box office: "a user rating of at least
+# 9.9", "did not have a user rating below 9.9", "rated above 8", "a box
+# office above 2 billion", "grossed more than $500 million". A negation in
+# front flips the comparison ("not below 9.9" is "at least 9.9").
+_COMPARE_OPS = {
+    "above": ">", "over": ">", "higher than": ">", "more than": ">", "greater than": ">",
+    "better than": ">", "at least": ">=", "no less than": ">=",
+    "below": "<", "under": "<", "lower than": "<", "less than": "<", "worse than": "<",
+    "at most": "<=", "no more than": "<=",
+    "exactly": "=", "equal to": "=", "of": "=",
+}
+FLIPPED_OP = {"<": ">=", "<=": ">", ">": "<=", ">=": "<", "=": "!=", "!=": "="}
+_SCALES = {"billion": 1e9, "bn": 1e9, "million": 1e6, "mil": 1e6, "m": 1e6, "thousand": 1e3, "k": 1e3}
+_COMPARE = "|".join(sorted((re.escape(op) for op in _COMPARE_OPS), key=len, reverse=True))
+_THRESHOLD_RE = re.compile(
+    r"(?P<neg>\b(?:(?:did|does|do|has|have|had|is|are|was|were)\s*n[o']?t|not|never)\s+"
+    r"(?:have\s+|get\s+|receive\s+|earn\s+|been\s+)?)?"
+    r"\b(?:(?:a|an|the)\s+)?(?:(?:user|average|imdb|audience)\s+)?"
+    r"(?P<what>ratings?|rated|scores?|scored|box\s+office(?:\s+(?:revenue|earnings|gross|takings))?"
+    r"|gross(?:ed|es)?|earn(?:ed|s)?)"
+    # "of"/"is" before another comparison ("of at least 9.9") is filler;
+    # alone ("a box office of 2,797,501,328") it is the comparison.
+    rf"\s+(?:(?:of|is|was|that\s+is|which\s+is)\s+(?=(?:{_COMPARE})\s))?"
+    rf"(?:(?P<op>{_COMPARE})\s+)?"
+    r"(?P<money>\$\s*|usd\s*)?(?P<num>\d+(?:[.,]\d+)*)"
+    r"(?:\s*(?P<scale>billion|bn|million|mil|m|thousand|k)\b)?"
+    r"(?:\s+(?:dollars|usd))?"
+    # "9.5 or more", "8 and above", "2 or less", "9+"
+    r"(?P<tail>\s+(?:or|and)\s+(?:more|higher|above|over|up|better|less|lower|below|under|worse)|\+)?(?![\w+])"
+)
+_UPWARD_TAIL = re.compile(r"more|higher|above|over|up|better|\+")
+
+
+def _number(text: str) -> float:
+    """"2,797,501,328" -> 2797501328; "9,9" (decimal comma) -> 9.9."""
+    if re.fullmatch(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?", text):
+        return float(text.replace(",", ""))
+    return float(text.replace(",", "."))
+
+
+def _threshold(m: re.Match) -> tuple[URIRef, str, float] | None:
+    """(property, operator, value) for a threshold phrase, or None when it
+    doesn't look like one ("earned 5 Oscars": money words need an amount)."""
+    rating = m.group("what").startswith(("rat", "scor"))
+    value = _number(m.group("num")) * _SCALES.get(m.group("scale") or "", 1.0)
+    if not rating and not (m.group("money") or m.group("scale") or value >= 1000):
+        return None
+    word, tail = m.group("op"), m.group("tail")
+    if tail and word in (None, "of"):
+        op = ">=" if _UPWARD_TAIL.search(tail) else "<="
+    elif word:
+        op = _COMPARE_OPS[word]
+    else:
+        return None  # "rated 9": no comparison asked
+    if m.group("neg"):
+        op = FLIPPED_OP[op]
+    return (DDIS_RATING if rating else P_BOX_OFFICE), op, value
+
+
 _YEAR_OPS = {
     "after": ">", "since": ">=", "before": "<", "prior to": "<",
     "until": "<=", "through": "<=", "up to": "<=", "by": "<=",
@@ -331,7 +390,7 @@ class Span:
 
     start: int
     end: int
-    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year" | "date" | "genre"
+    kind: str  # "cue" | "sort" | "limit" | "neg" | "count" | "year" | "date" | "threshold" | "genre"
     payload: object = None
     priority: int = 0
 
@@ -400,6 +459,10 @@ class Lexicon:
         for m in _YEAR_RE.finditer(text):
             payload = [(_YEAR_OPS[m.group(1)], int(m.group(2)))]
             found.append(Span(m.start(), m.end(), "year", payload, 0))
+        for m in _THRESHOLD_RE.finditer(text):
+            threshold = _threshold(m)
+            if threshold is not None:
+                found.append(Span(m.start(), m.end(), "threshold", threshold, 0))
         for m in _DATE_RANGE_RE.finditer(text):
             payload = [(">=", date_bounds(m.group(1))[0]), ("<=", date_bounds(m.group(2))[1])]
             found.append(Span(m.start(), m.end(), "date", payload, 0))

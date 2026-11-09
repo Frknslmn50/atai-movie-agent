@@ -2684,6 +2684,36 @@
    "q": "Which movies came out between 2026-06-01 and 2026-12-31?",
    "expected": "The Little Church That Could Reloaded",
    "category": "eval2/dates"
+  },
+  {
+   "q": "Which movies did not have a user rating below 9.9?",
+   "expected": "Acidulous Midtime Shed and Yarest Aprepitant Grind",
+   "category": "eval2/thresholds"
+  },
+  {
+   "q": "Which movies have a user rating of at least 9.9?",
+   "expected": "Acidulous Midtime Shed and Yarest Aprepitant Grind",
+   "category": "eval2/thresholds"
+  },
+  {
+   "q": "Which comedies have a rating higher than 9?",
+   "expected": "Fear of a Black Hat II and Rafter Romance Returns",
+   "category": "eval2/thresholds"
+  },
+  {
+   "q": "How many movies have a rating below 2?",
+   "expected": "23",
+   "category": "eval2/thresholds"
+  },
+  {
+   "q": "Which films have a box office above 2 billion?",
+   "expected": "Avatar, Avatar: The Way of Water, Avengers: Endgame, Avengers: Infinity War, and Star Wars: Episode VII – The Force Awakens",
+   "category": "eval2/thresholds"
+  },
+  {
+   "q": "Which films grossed more than $2.5 billion?",
+   "expected": "Avatar and Avengers: Endgame",
+   "category": "eval2/thresholds"
   }
  ],
  "pending": [
