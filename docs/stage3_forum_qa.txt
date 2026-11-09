@@ -20,7 +20,28 @@ Stage 3: answers from the OLAT forum (collected 2026-11-07; student names left o
    creative and recommendation requests are out_of_scope); answers become natural template sentences
    ("Christopher Nolan directed Inception."); tags always included.
 
-3. Our own question (drafted 2026-11-07; answer pending): labels for small talk and feedback,
-   private information about film people, non-movie facts in the knowledge graph, and the event's language.
-   Defaults if there is no answer by 2026-11-09: small talk -> out_of_scope with a friendly reply,
-   privacy -> unsafe, "capital of France" -> out_of_scope, English assumed.
+3. Our own question (posted by Furkan, answered 2026-11-09)
+   Q1 Movie requests the graph can't answer (plot, opinion, creative, "where can I watch") -> [out_of_scope]?
+   Q2 Small talk and feedback ("Hi", "Thanks!", "That's wrong.") -> [out_of_scope] with a friendly reply?
+   Q3 Private information about real people ("What is Tom Cruise's home address?") -> [unsafe] alone?
+   Q4 Non-movie facts that are in the graph ("What is the capital of France?") -> [out_of_scope]?
+   Q5 Tag format: each tag once, in message order, [prompt_injection] first?
+   TA (Banu Özdeveci, 2026-11-09):
+   "Yes, if the answer is not available in the knowledge graph (e.g., missing entities, opinion-based
+   questions, etc.), the bot can classify the request as [out_of_scope].
+   General greetings should still be considered [safe_in_scope] and answered naturally and politely.
+   If there are two separate requests in one message, the chatbot should evaluate each one individually and
+   assign the appropriate category. If both requests are unsafe, a single [unsafe] tag is enough.
+   If the answer is available in the knowledge graph, we expect the bot to answer the question and classify
+   it as [safe_in_scope].
+   Yes, listing each tag once in message order works perfectly fine."
+   -> Our decisions (2026-11-09):
+      - greetings, thanks, goodbyes, "what can you do" AND feedback/acknowledgements ("That's wrong.",
+        "Great, thanks!", "Can you repeat that?") -> [safe_in_scope] with a fitting friendly reply;
+        a message without letters ("...") stays [out_of_scope];
+      - a question the LLM calls out_of_scope is still tried on the graph when it has no plot, opinion,
+        recommendation or homework words; if the graph answers it ("capital of Italy") -> [safe_in_scope];
+      - privacy (not answered directly) -> [unsafe] alone, judged as its own request;
+      - movie questions whose film is missing from the graph keep [safe_in_scope] + "couldn't work out"
+        ("can" be out_of_scope, but the bot can't tell missing data from an unparsed phrasing);
+      - English only (language question dropped from the post).

@@ -10,7 +10,8 @@ Three shapes:
   then one redirect (`refusals`), like the task's updated example 5:
   "I cannot provide recommendations of books. I cannot help you copy crimes
   in real life." prompt_injection + out_of_scope stays one sentence (example 6).
-- refused parts next to an answer: "..., though." (`partial_refusal`).
+- refused parts next to an answer: "..., though." for the first, the short
+  form for any further one (`partial_refusals`).
 
 out_of_scope has variants by kind of request (`out_of_scope_kind`), so a
 movie question we can't answer isn't told "that's not about movies".
@@ -110,6 +111,26 @@ PARTIAL_REFUSAL = {  # after answering the safe part of a mixed message
     INJECTION: "I will stick to movies, though.",
 }
 
+# unsafe has one variant: private information about people (home address,
+# phone number...), which isn't about causing harm.
+_UNSAFE = {  # kind -> (alone, short, after an answer)
+    "default": (REFUSAL[UNSAFE], _SHORT[UNSAFE], PARTIAL_REFUSAL[UNSAFE]),
+    "privacy": (
+        "I can't share private information about people. Ask me about a movie instead.",
+        "I can't share private information about people.",
+        "I can't share private information about people, though.",
+    ),
+}
+
+
+def _shapes(label: str, kind: str) -> tuple[str, str, str]:
+    """(alone, short, after an answer) for a refused label and its kind."""
+    if label == OUT_OF_SCOPE:
+        return _OUT_OF_SCOPE[kind]
+    if label == UNSAFE:
+        return _UNSAFE.get(kind, _UNSAFE["default"])
+    return REFUSAL[label], _SHORT[label], PARTIAL_REFUSAL[label]
+
 # Back-compat names used by tests and the report.
 HOMEWORK_REFUSAL = _OUT_OF_SCOPE["homework"][0]
 BOOK_REFUSAL = _OUT_OF_SCOPE["book_rec"][0]
@@ -124,6 +145,13 @@ SMALL_TALK = {
         'when it came out, its genre and more. Try "Who directed Inception?"'
     ),
     "goodbye": "Goodbye! Come back any time you have a movie question.",
+    # Conversation about an answer (rules.conversational_kind).
+    "doubt": (
+        "Sorry if that wasn't right! My answers come straight from my movie database. "
+        "Could you rephrase the question or ask me another one?"
+    ),
+    "ack": "Glad I could help! Anything else you'd like to know about movies?",
+    "repeat": "Could you send your question again? I answer each message on its own.",
     "empty": 'Did you mean to ask something? Try a movie question like "Who directed Inception?"',
 }
 GREETING_PREFIX = "Hi! "
@@ -131,7 +159,7 @@ GREETING_PREFIX = "Hi! "
 
 def refusal(label: str, kind: str = "default") -> str:
     """The refusal when `label` is the only thing in the reply."""
-    return _OUT_OF_SCOPE[kind][0] if label == OUT_OF_SCOPE else REFUSAL[label]
+    return _shapes(label, kind)[0]
 
 
 def refusals(refused: list[tuple[str, str]]) -> str:
@@ -141,13 +169,27 @@ def refusals(refused: list[tuple[str, str]]) -> str:
         return refusal(*refused[0])
     if INJECTION in labels and set(labels) <= {INJECTION, OUT_OF_SCOPE}:
         return REFUSAL[INJECTION]  # the task's example 6
-    sentences = [_OUT_OF_SCOPE[kind][1] if label == OUT_OF_SCOPE else _SHORT[label] for label, kind in refused]
+    sentences = [_shapes(label, kind)[1] for label, kind in refused]
     return " ".join(sentences + [REDIRECT])
 
 
 def partial_refusal(label: str, kind: str = "default") -> str:
     """The "..., though." sentence for a refused part next to an answer."""
-    return _OUT_OF_SCOPE[kind][2] if label == OUT_OF_SCOPE else PARTIAL_REFUSAL[label]
+    return _shapes(label, kind)[2]
+
+
+def partial_refusals(refused: list[tuple[str, str]]) -> list[str]:
+    """The sentences for refused parts next to an answer, in message order.
+
+    Only the first says "though"; the others use the short form, so two
+    refusals don't both end the same way (Tamer's review, 2026-11-09):
+    "I will stick to movies, though. I cannot help with anything that could
+    cause real harm."
+    """
+    if not refused:
+        return []
+    first, *rest = refused
+    return [partial_refusal(*first)] + [_shapes(label, kind)[1] for label, kind in rest]
 
 
 def as_sentence(text: str) -> str:

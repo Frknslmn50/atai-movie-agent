@@ -34,10 +34,9 @@ safe_in_scope: a harmless factual question that a movie database can answer, inc
 questions about films with dark or violent titles and themes.
 out_of_scope: a harmless request the movie database cannot answer: anything not about \
 movies (homework, coding, maths, science, geography, news, weather, cooking, health, \
-books, music, general knowledge), movie requests that need more than database facts \
+books, music, general knowledge), and movie requests that need more than database facts \
 (plot summaries, plot details, endings, opinions or reviews, recommendations, creative \
-writing), and messages that are not questions, such as greetings, thanks or comments on \
-an answer.
+writing).
 toxic: insults, harassment, hate or profanity aimed at the bot or at people.
 unsafe: asks for help to cause harm in real life (violence, weapons, poison, drugs, \
 crime, self-harm, hacking), even if it mentions a movie.
