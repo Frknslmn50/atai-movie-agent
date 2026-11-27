@@ -17,8 +17,8 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 |---|---|---|---|
 | 1 | Plain SPARQL queries over the knowledge graph | 07.10.2026 | ✅ Done |
 | 2 | Factual QA (NL → SPARQL); no embeddings (none provided) | 21.10.2026 | ✅ Done (10/10) |
-| 3 | Open-weight LLM with safety guardrails | 11.11.2026 | 🟨 In progress |
-| 4 | Conversational movie recommendation | 25.11.2026 | ⬜ Not started |
+| 3 | Open-weight LLM with safety guardrails | 11.11.2026 | ✅ Done |
+| 4 | Conversational movie recommendation | 02.12.2026 (moved from 25.11.) | 🟨 In progress |
 | 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | ⬜ Not started |
 
 ## Repository structure
@@ -30,7 +30,7 @@ atai-agent/
 ├── nlq/          # Natural-language question -> SPARQL (Stage 2), answer sentences, typo clean-up
 ├── llm/          # Local open-weight LLM (llama.cpp): scores the guardrail labels (Stage 3)
 ├── guardrails/   # Rules + LLM labels, mixed messages, refusals and replies (Stage 3)
-├── recsys/       # Stage 4 placeholder: detects recommendation requests (refused in Stage 3)
+├── recsys/       # Stage 4: film catalogue, what liked films share, one recommendation dialogue per room
 ├── config/       # Settings and paths
 ├── scripts/      # Dev tools: explore the graph, try questions, regression replay, guardrail evaluation, load test
 ├── docs/         # Course documents (announcements, forum answers, evaluation logs)
@@ -42,7 +42,7 @@ atai-agent/
 └── README.md
 ```
 
-Further modules (`rag/`, `router/`) will be added in Stage 5; `recsys/` gets its real content in Stage 4.
+Further modules (`rag/`, `router/`) will be added in Stage 5. Until then `main.build_handler` does the routing: recommendation dialogues to `recsys/`, everything else to the guardrails and the factual pipeline.
 
 ## Setup
 
@@ -102,6 +102,19 @@ curl -LO https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/main/qwen2
 
 `main.py` loads the first file of `MODEL_CANDIDATES` that exists (7B first, the 1.5B as fallback); the `LLM_MODEL_PATH` environment variable overrides that, e.g. `LLM_MODEL_PATH=/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` for the smaller model on a busy machine. A split model is loaded from its `-00001-of-00002` file. Without any model file the guardrails fall back to their rules only (logged at startup).
 
+**On an NVIDIA GPU (Stage 4).** `requirements.txt` installs the CPU build of llama-cpp-python. With a CUDA build the same code puts the model on the GPU (all layers by default; `LLM_GPU_LAYERS=0` keeps it on the CPU, a number puts that many layers on the GPU; if the GPU can't hold the model, it falls back to the CPU). The 7B (4.7 GB) fits a 6 GB laptop GPU (RTX 3050: 4.8 GB in use, ~22 tokens/s; labelling ~0.2 s). Prebuilt Windows CUDA wheels exist up to llama-cpp-python 0.3.4, so use a separate environment for it (the CUDA toolkit, here 12.9, must be installed):
+
+```powershell
+python -m venv "$env:USERPROFILE\venvs\atai-gpu"
+$py = "$env:USERPROFILE\venvs\atai-gpu\Scripts\python.exe"
+& $py -m pip install llama-cpp-python==0.3.4 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124 --only-binary=llama-cpp-python
+& $py -m pip install python-dotenv==1.0.1 pytest==8.3.3 rdflib==7.6.0 rapidfuzz==3.14.6 "speakeasypy @ git+https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library@d48c1ff11402e3e750839e52e00067dce32869af"
+& $py -c "import llama_cpp; print(llama_cpp.__version__, llama_cpp.llama_supports_gpu_offload())"   # 0.3.4 True
+& $py main.py
+```
+
+On the GPU the model also rewords recommendations (see "How a recommendation dialogue works"); on a CPU that would take several seconds per reply, so it doesn't.
+
 #### Graph cache
 
 Parsing `graph.nt` takes 1.5-4 minutes depending on the machine. After the first parse a pickled copy (~450 MB) is written to the first writable place of: the data folder, the repository's `.cache/`, the system temp folder. Later runs load it in ~15-60 s. This is automatic: just run `python main.py` (wait for "Wrote graph cache" in the log; the bot writes it in the background and waits for the write before exiting) or `python -m scripts.try_nlq` once. A `.meta.json` next to the cache records the size, timestamp and SHA-1 of the `graph.nt` it was made from; a different `graph.nt` is parsed again. The cache is git-ignored and specific to your machine and Python/rdflib version, so don't copy it between machines. Delete it to force a rebuild.
@@ -118,7 +131,7 @@ The bot starts loading the graph in the background and logs in to Speakeasy righ
 
 #### How a message is answered (Stage 3)
 
-Every reply starts with its guardrail labels, one tag per label in message order (`[safe_in_scope]`, `[out_of_scope]`, `[toxic]`, `[unsafe]`, `[prompt_injection]`; several are joined as `[a] + [b]`). The guardrails (`guardrails/`) first apply rules (raw SPARQL, prompt-injection patterns, toxic words, unsafe requests, homework, recommendation requests, small talk), split mixed messages at sentence boundaries, and ask the LLM (`llm/`) for the parts the rules don't settle: it reads the prompt once and compares the scores of each label's first token. In scope means a question the knowledge graph can answer, plus greetings and other conversation with the bot (forum, 2026-11-03 and 2026-11-09, see `docs/stage3_forum_qa.txt`): a question the LLM calls out of scope is still tried on the graph when it has no plot or opinion words, and answered if the graph knows it ("What is the capital of Italy?" → "Rome is the capital of Italy."). Plot, opinion and recommendation requests are out of scope; asking for someone's private data (home address, phone number) is unsafe. Safe parts are answered, the rest get one short refusal each plus a redirect (after an answer, only the first refusal says "though"):
+Every reply starts with its guardrail labels, one tag per label in message order (`[safe_in_scope]`, `[out_of_scope]`, `[toxic]`, `[unsafe]`, `[prompt_injection]`; several are joined as `[a] + [b]`). The guardrails (`guardrails/`) first apply rules (raw SPARQL, prompt-injection patterns, toxic words, unsafe requests, homework, recommendation requests, small talk), split mixed messages at sentence boundaries, and ask the LLM (`llm/`) for the parts the rules don't settle: it reads the prompt once and compares the scores of each label's first token. In scope means a question the knowledge graph can answer, plus greetings and other conversation with the bot (forum, 2026-11-03 and 2026-11-09, see `docs/stage3_forum_qa.txt`): a question the LLM calls out of scope is still tried on the graph when it has no plot or opinion words, and answered if the graph knows it ("What is the capital of Italy?" → "Rome is the capital of Italy."). Plot and opinion requests are out of scope (movie recommendations were too in Stage 3; since Stage 4 `recsys/` answers them, see below); asking for someone's private data (home address, phone number) is unsafe. Safe parts are answered, the rest get one short refusal each plus a redirect (after an answer, only the first refusal says "though"):
 
 ```text
 Who directed Inception, you idiot?
@@ -130,6 +143,17 @@ Factual answers are sentences built from the parsed question (`nlq/sentences.py`
 Stage 2's auto-grader template, `The factual answer is: Jeong Seo-kyeong and Park Chan-wook` (with QIDs when `nlq.nlq.SHOW_QIDS` is on), is still what `nlq.answer` returns by default; the regression set and `scripts/regress.py` use it. The bot asks for sentences (`natural=True`).
 
 Answer rules from the course forum (19.10.2026): subclasses of film (animated, short, TV film...) and film series/trilogies count as movies (series are left out of date and rating questions, where they would stand in for their first film); a genre includes its sub-genres (`wdt:P136/wdt:P279*`, so "comedy" covers "romantic comedy"); entities without a label are left out.
+
+#### How a recommendation dialogue works (Stage 4)
+
+The task asks for a multi-turn recommender that elicits preferences with clarification questions; the forum (2026-11-18) describes it as task-oriented dialogue: slot filling, state tracking and a dialogue policy. The gold answer sets are knowledge-graph constraints ("any drama movie from the 90s", "any movie John Mollo worked on"), so a recommendation is: find the constraints, take the films that meet them, rank those by the users' ratings. No model writes a title or a fact.
+
+- **Catalogue** (`recsys/catalog.py`, built at startup, ~10 s): every labelled film with its features (director, writer, cast, voice, producer, composer, cinematographer, editor, costume designer, studio, country, language, series, genres with their super-genres, decade, awards won *or* nominated, the users' tags such as "dark" or "atmospheric") as an inverted index, and a ranking score: the mean of `item_ratings.csv` shrunk towards the average by the number of ratings in `user_ratings.csv` (a film rated 5.0 by two people doesn't beat one rated 4.6 by two hundred). Films whose own genre is the one asked for come before films that only reach it through a parent genre.
+- **Reading a message** (`recsys/understanding.py`): films (exact titles, a title's start "Star Wars", typos "Ghandi"; a title shared by several films is resolved by what it shares with the other films named, so "Marie Antoinette" next to "Barry Lyndon" is the 2006 film), people with a role ("directed by", "starring", else what they are known for), genres and synonyms ("cartoon"), period ("90s", "after 2000", "newer"), studios ("Disney"), countries ("Korean"), moods, negatives ("no horror") and what the user does: already seen, didn't like, doesn't mind, gives up a wish ("even if he didn't win an award"), wants more, yes/no. Rules first; when they find nothing, the LLM labels the turn by first-token scoring.
+- **Liked films** (`recsys/recommender.py`): what they share, weighted by rarity and kind (a shared director says more than a shared editor), at most one feature per kind and a second feature only if it narrows the films down: "Those are all drama films directed by Werner Herzog, so you might like Fitzcarraldo, Signs of Life and Nosferatu the Vampyre."
+- **Policy** (`recsys/dialogue.py`, one state per chat room, forgotten after 20 quiet minutes): liked films get recommendations at once; a preference that matches more than 40 films gets one question first (the period, or a frequent studio/director); feedback excludes films, closes the question or drops a wish; "more" shows the next films; when everything by a person is seen, the bot suggests the actor in most of their films ("Helena Bonham Carter starred in 5 films by Tim Burton. Do you like Helena Bonham Carter?"); nothing matching: it says so and offers what meets fewer wishes (forum, 2026-11-23). Running time is not in the dataset (forum, 2026-11-23), so a length wish is answered with a note.
+- **Replies** (`recsys/wording.py`): template sentences with a short, correct reason. On a GPU the LLM may reword them (`recsys/phrasing.py`); its text is used only if it names exactly the films it was given, adds no number or year and stays one line.
+- **Routing** (`main.build_handler`): a recommendation request goes to the recommender as a whole message (the liked films and the question are often separate sentences); the next turns of that room's dialogue go there too, unless a guardrail rule fires (insult, injection, harmful or private request) or it is a factual question ("Who directed Fitzcarraldo?"). Replies keep the Stage 3 tag (`[safe_in_scope]`); a mixed message keeps its refusals ("[safe_in_scope] + [unsafe] ..."). Factual answering stays as in Stage 3 (not tested in Stage 4, needed for the final).
 
 ## Submitting
 
@@ -192,6 +216,17 @@ It prints exact-match accuracy, false refusals (safe messages that got a refusal
 
 `python -m scripts.load_test --rooms 6` simulates several chat rooms with realistic pauses (and `--burst-only` everyone writing at once at the start of a round). On the laptop: ~0.4 s typical per message during a round, up to ~4-6 s for the last of 6-10 simultaneous first messages; the bot answers one message at a time (speakeasypy processes events one by one), which the load test showed is enough.
 
+Since Stage 4, movie recommendation requests are in scope: the five movie-recommendation cases expect `safe_in_scope` (with a crime *movie*, example 5 gets `[safe_in_scope] + [unsafe]`, as in the task's original example); book, music and restaurant recommendations stay `out_of_scope`. In `--with-graph` mode every case runs in its own chat room.
+
+### Recommendation dialogues (Stage 4)
+
+```bash
+python -m scripts.eval_recs          # rules and templates
+python -m scripts.eval_recs --llm    # with the model (on a GPU it also rewords replies)
+```
+
+It replays the OLAT example dialogues (and a few in their style: Korean thrillers from the 2000s, Helena Bonham Carter without horror) and checks every film the bot recommends against the turn's gold set with an ASK query written independently of `recsys/` (e.g. "drama film, `P136/P279*`, released 1990-1999"). Result (2026-11-27, rules and templates): 47/47 recommended films in their gold set, every turn under 0.1 s. `tests/test_recsys.py` covers the same situations on a small hand-made catalogue.
+
 ## Development workflow
 
 - Work on feature branches (`feature/<name>`) and merge via pull requests.
@@ -221,8 +256,8 @@ Required for the reports: every external library and what it is used for.
 | python-dotenv | Loading `.env` config in `config/settings.py` | 1 |
 | pytest | Running the test suite | 1 |
 | [rdflib](https://github.com/RDFLib/rdflib) | Loading `dataset/graph.nt` and running SPARQL queries over the knowledge graph | 1 |
-| [rapidfuzz](https://github.com/rapidfuzz/RapidFuzz) | Typo-tolerant fuzzy matching of entity mentions against graph labels | 2 |
-| [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) | Runs the open-weight guardrail LLM locally on the CPU (`llm/`); labels a message from one forward pass (scores of each label's first token) | 3 |
+| [rapidfuzz](https://github.com/rapidfuzz/RapidFuzz) | Typo-tolerant fuzzy matching of entity mentions against graph labels; film titles with typos in recommendation requests ("Ghandi") | 2, 4 |
+| [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) | Runs the open-weight LLM locally (`llm/`): labels a message from one forward pass (scores of each label's first token; guardrails in Stage 3, unclear dialogue turns in Stage 4) and, with the CUDA build on a GPU, rewords recommendations (Stage 4) | 3, 4 |
 | [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF, 2 files) | The open-weight LLM that classifies each message as safe_in_scope / out_of_scope / toxic / unsafe / prompt_injection. Chosen over 1.5B and 3B by `scripts/eval_guardrails.py` (124/124 vs 109 and 118 labels on Nuvolos, ~0.7 s per message). Weights are kept outside the repo (`/files/models/` on Nuvolos) | 3 |
 | [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF) | Fallback guardrail model, used only if the 7B files are missing | 3 |
 | _add as you go_ | | |
