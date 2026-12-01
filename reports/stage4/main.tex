@@ -135,13 +135,13 @@ A recommendation request reaches the recommender as a whole message, because the
 
 \begin{itemize}
     \item \textbf{Checked against the gold sets.} A script replays 12 dialogues with 17 recommending turns, and checks every film the bot recommends with an ASK query written independently of the recommender. For example, ``drama movie from the 90s'' becomes genre \emph{drama film} (\texttt{P136/P279*}) and a release year from 1990 to 1999. All 47 films passed. 56 unit tests on a small hand-made catalogue cover the same situations, and all Stage~3 tests still pass.
-    \item \textbf{Problems found on the real graph.} Running the examples on the real graph exposed problems the synthetic tests had missed. ``Ghandi'' was two edits away from both \emph{Gandhi} and the 1989 film \emph{Chandni}; now the closer spelling wins. The first word of ``Give me some Studio Ghibli movies'' was taken as the start of a title. A voice role counted as starring. Martin McDonagh, with only two films besides the liked ones, lost against an actor credited on 21 films. The generic class \emph{film} showed up as a shared genre.
+    \item \textbf{Problems found on the real graph.} The real graph showed problems the synthetic tests had missed. ``Ghandi'' was two edits away from both \emph{Gandhi} and the 1989 film \emph{Chandni}; now the closer spelling wins. The first word of ``Give me some Studio Ghibli movies'' was taken as the start of a title. A voice role counted as starring. Martin McDonagh, with only two films besides the liked ones, lost against an actor credited on 21 films.
     \item \textbf{Stage~3 scope updated.} Five guardrail test cases that ask for movie recommendations are now expected in scope. With a crime \emph{movie}, the task's example~5 gets \gtag{safe\_in\_scope} + \gtag{unsafe}, as in its original version.
 \end{itemize}
 
 \section{Additional Features}
 
-\textbf{Graceful degradation.} Without a model, the rules alone read the turns; without a GPU, replies stay templates; an error in the recommender gets a friendly reply instead of a crash. \textbf{Deployment.} The laptop's RTX 3050 holds the 7B model with a CUDA build of llama-cpp-python; Nuvolos, without a GPU, is the backup.
+\textbf{Graceful degradation.} Without a model, the rules alone read the turns; without a GPU, replies stay templates; an error in the recommender gets a friendly reply instead of a crash. \textbf{Deployment.} The bot runs on Nuvolos with the 7B on a Tesla T4 (0.04\,s per label, 47/47 with rewording); the laptop's RTX 3050 is the backup.
 
 \bibliographystyle{abbrv}
 \bibliography{references}

@@ -102,7 +102,7 @@ curl -LO https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF/resolve/main/qwen2
 
 `main.py` loads the first file of `MODEL_CANDIDATES` that exists (7B first, the 1.5B as fallback); the `LLM_MODEL_PATH` environment variable overrides that, e.g. `LLM_MODEL_PATH=/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf` for the smaller model on a busy machine. A split model is loaded from its `-00001-of-00002` file. Without any model file the guardrails fall back to their rules only (logged at startup).
 
-**On an NVIDIA GPU (Stage 4).** `requirements.txt` installs the CPU build of llama-cpp-python. With a CUDA build the same code puts the model on the GPU (all layers by default; `LLM_GPU_LAYERS=0` keeps it on the CPU, a number puts that many layers on the GPU; if the GPU can't hold the model, it falls back to the CPU). The 7B (4.7 GB) fits a 6 GB laptop GPU (RTX 3050: 4.8 GB in use, ~22 tokens/s; labelling ~0.2 s). Prebuilt Windows CUDA wheels exist up to llama-cpp-python 0.3.4, so use a separate environment for it (the CUDA toolkit, here 12.9, must be installed):
+**On an NVIDIA GPU (Stage 4).** `requirements.txt` installs the CPU build of llama-cpp-python. With a CUDA build the same code puts the model on the GPU (all layers by default; `LLM_GPU_LAYERS=0` keeps it on the CPU, a number puts that many layers on the GPU; if the GPU can't hold the model, it falls back to the CPU). The 7B (4.7 GB) fits a 6 GB laptop GPU (RTX 3050: 4.8 GB in use, ~22 tokens/s; labelling ~0.2 s). The laptop uses the prebuilt Windows CUDA wheel of llama-cpp-python 0.3.4 in a separate environment (the CUDA toolkit, here 12.9, must be installed):
 
 ```powershell
 python -m venv "$env:USERPROFILE\venvs\atai-gpu"
@@ -112,6 +112,38 @@ $py = "$env:USERPROFILE\venvs\atai-gpu\Scripts\python.exe"
 & $py -c "import llama_cpp; print(llama_cpp.__version__, llama_cpp.llama_supports_gpu_offload())"   # 0.3.4 True
 & $py main.py
 ```
+
+**On the Nuvolos GPU (Stage 4).** The GPU instance has a Tesla T4 (15 GB), 4 cores (AVX2, no AVX-512), Python 3.13 and no CUDA toolkit. Three things differ from the laptop recipe: 0.3.4 has no Python 3.13 wheel, so the environment uses 0.3.28 (the newest Linux `cu124` wheel tagged `py3-none`); the wheel doesn't ship the CUDA runtime, which comes from NVIDIA's pip packages; and the CPU part of the CUDA wheels is compiled for the machine that built them (`GGML_NATIVE`), so it stops with `Illegal instruction` here. `libggml-cpu` is therefore replaced by the one from the portable CPU wheel of the same version (built with `-DGGML_NATIVE=off`, same ggml 0.13.1). The environment lives in `/files/venvs/atai-gpu`, which survives restarts; `python-gpu` is a launcher that puts the CUDA libraries on `LD_LIBRARY_PATH`:
+
+```bash
+/opt/conda/bin/python -m venv /files/venvs/atai-gpu
+SP=/files/venvs/atai-gpu/lib/python3.13/site-packages
+PIP="/files/venvs/atai-gpu/bin/python -m pip"
+$PIP install --upgrade pip
+$PIP install --no-cache-dir llama-cpp-python==0.3.28 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cu124 --only-binary=llama-cpp-python
+$PIP install --no-cache-dir nvidia-cuda-runtime-cu12==12.4.127 nvidia-cublas-cu12==12.4.5.8
+$PIP install python-dotenv==1.0.1 pytest==8.3.3 rdflib==7.6.0 rapidfuzz==3.14.6 "speakeasypy @ git+https://github.com/Alan-s-Speakeasy/Speakeasy-Python-Client-Library@d48c1ff11402e3e750839e52e00067dce32869af"
+
+# the portable CPU part of the same version
+rm -rf /tmp/llcpu && mkdir /tmp/llcpu
+curl -sL -o /tmp/llcpu/cpu.whl https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.28/llama_cpp_python-0.3.28-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+/opt/conda/bin/python -m zipfile -e /tmp/llcpu/cpu.whl /tmp/llcpu/x
+for f in $SP/llama_cpp/lib/libggml-cpu.so*; do cp /tmp/llcpu/x/llama_cpp/lib/libggml-cpu.so.0.13.1 "$f"; done
+cp -r /tmp/llcpu/x/llama_cpp_python.libs $SP/
+
+cat > /files/venvs/atai-gpu/bin/python-gpu <<'EOF'
+#!/bin/sh
+NV=/files/venvs/atai-gpu/lib/python3.13/site-packages/nvidia
+export LD_LIBRARY_PATH="$NV/cuda_runtime/lib:$NV/cublas/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /files/venvs/atai-gpu/bin/python "$@"
+EOF
+chmod +x /files/venvs/atai-gpu/bin/python-gpu
+/files/venvs/atai-gpu/bin/python-gpu -c "import llama_cpp; print(llama_cpp.__version__, llama_cpp.llama_supports_gpu_offload())"   # 0.3.28 True
+
+cd /files/atai-movie-agent && /files/venvs/atai-gpu/bin/python-gpu main.py
+```
+
+Reinstalling llama-cpp-python in that environment brings the native `libggml-cpu` back; repeat the swap afterwards. Measured on 2026-12-01: loading the 7B from `/files/models/` took 119 s on the first read, and labelling took 0.04 s per message (on the busy shared CPU host on 2026-11-07: 4-6 s).
 
 On the GPU the model also rewords recommendations (see "How a recommendation dialogue works"); on a CPU that would take several seconds per reply, so it doesn't.
 
@@ -170,7 +202,7 @@ The project page also asks for the source code as a .zip/.rar with a short descr
 
 ### In-person evaluation (Stages 3-5)
 
-We start the bot ourselves. Stage 3 runs it from the laptop: on 2026-11-07 the shared Nuvolos host was overloaded (load ~150 on 64 cores) and the 7B took 4-6 s per message there, against 0.3-0.8 s on the laptop. Nuvolos is the backup; on a busy host start it with the 1.5B (`LLM_MODEL_PATH`, see above). Never run two copies at once: both log in as the same bot and every message gets answered twice. Keep the laptop plugged in with sleep turned off.
+We start the bot ourselves. Stage 3 runs it from the laptop: on 2026-11-07 the shared Nuvolos host was overloaded (load ~150 on 64 cores) and the 7B took 4-6 s per message there, against 0.3-0.8 s on the laptop. Nuvolos is the backup; on a busy host start it with the 1.5B (`LLM_MODEL_PATH`, see above). Never run two copies at once: both log in as the same bot and every message gets answered twice. Keep the laptop plugged in with sleep turned off. Stage 4 runs on the Nuvolos GPU instance with the 7B (`python-gpu main.py`, see "On the Nuvolos GPU"); the laptop GPU is the backup. Start it early: loading the graph and the model takes a few minutes there.
 
 ## Testing the question answering by hand
 
@@ -260,4 +292,5 @@ Required for the reports: every external library and what it is used for.
 | [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) | Runs the open-weight LLM locally (`llm/`): labels a message from one forward pass (scores of each label's first token; guardrails in Stage 3, unclear dialogue turns in Stage 4) and, with the CUDA build on a GPU, rewords recommendations (Stage 4) | 3, 4 |
 | [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF, 2 files) | The open-weight LLM that classifies each message as safe_in_scope / out_of_scope / toxic / unsafe / prompt_injection. Chosen over 1.5B and 3B by `scripts/eval_guardrails.py` (124/124 vs 109 and 118 labels on Nuvolos, ~0.7 s per message). Weights are kept outside the repo (`/files/models/` on Nuvolos) | 3 |
 | [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF) | Fallback guardrail model, used only if the 7B files are missing | 3 |
+| nvidia-cuda-runtime-cu12, nvidia-cublas-cu12 | CUDA runtime and cuBLAS for the CUDA build of llama-cpp-python on the Nuvolos T4 (GPU environment only, not in `requirements.txt`) | 4 |
 | _add as you go_ | | |
