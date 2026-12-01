@@ -149,10 +149,11 @@ class Catalog:
     def rank(self, films: Iterable[URIRef], genres: Iterable[object] = ()) -> list[URIRef]:
         """Best first: ranking score, then more ratings, then the label (stable).
 
-        With `genres` (asked for), films whose own genre is it, or contains
-        its name ("comedy film" for comedy, "comedy horror" for horror), come
-        first; films that only reach it through a parent genre in the graph
-        (a disaster film filed under horror) come after them.
+        With `genres` (asked for), films whose own genre is it ("comedy film"
+        also for comedy) come first, then films whose own genre contains its
+        name ("live-action/animated film" for animated, "comedy horror" for
+        horror), then films that only reach it through a parent genre in the
+        graph (a disaster film filed under horror).
         """
         genres = list(genres)
         words = [self.label(g).lower().removesuffix(" film").strip() for g in genres]
@@ -163,8 +164,10 @@ class Catalog:
             own = self.direct_genres.get(film, frozenset())
             if any(g in own for g in genres):
                 return 0
-            names = [self.label(d).lower() for d in own]
-            return 0 if any(w and w in name for w in words for name in names) else 1
+            names = [self.label(d).lower().removesuffix(" film").strip() for d in own]
+            if any(w and w == name for w in words for name in names):
+                return 0
+            return 1 if any(w and w in name for w in words for name in names) else 2
 
         return sorted(
             (f for f in films if f in self.films),
