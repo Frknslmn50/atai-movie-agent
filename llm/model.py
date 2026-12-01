@@ -15,6 +15,13 @@ The system prompt and examples at the start of the prompt stay in
 llama.cpp's cache between calls, so only the new message is read. The very
 first call reads everything (about 10 s on Nuvolos), which is why
 `load_label_scorer` runs a warm-up call at startup.
+
+Stage 4 uses the same loaded model for two more jobs (one model in memory,
+which matters on a 6 GB laptop GPU): `score_labels` scores any other label
+set (what the user does in a recommendation dialogue), and `generate` writes
+a short text (a recommendation reworded; recsys.phrasing checks it). With a
+CUDA build of llama-cpp-python the layers go to the GPU (`LLM_GPU_LAYERS`,
+default all); a CPU build ignores that setting.
 """
 
 from __future__ import annotations
@@ -100,6 +107,7 @@ class LlamaCppLabelScorer:
         labels: Sequence[str],
         n_threads: int | None = None,
         n_ctx: int = DEFAULT_CONTEXT_TOKENS,
+        n_gpu_layers: int | None = None,
     ) -> None:
         import llama_cpp
         from llama_cpp import llama_chat_format
@@ -108,21 +116,23 @@ class LlamaCppLabelScorer:
         self.labels = tuple(labels)
         self.model_path = model_path
         threads = n_threads or usable_cpus()
-        self._llm = llama_cpp.Llama(
-            model_path=model_path,
-            n_ctx=n_ctx,
-            n_threads=threads,
-            n_threads_batch=threads,
-            verbose=False,
-        )
+        layers = gpu_layers() if n_gpu_layers is None else n_gpu_layers
+        gpu_build = bool(getattr(llama_cpp, "llama_supports_gpu_offload", lambda: False)())
+        try:
+            self._llm = self._load(model_path, n_ctx, threads, layers if gpu_build else 0)
+        except Exception:
+            if not (gpu_build and layers):
+                raise
+            # E.g. not enough GPU memory: the CPU still works, only slower.
+            logger.warning("Could not load %s on the GPU; using the CPU.", os.path.basename(model_path))
+            layers = 0
+            self._llm = self._load(model_path, n_ctx, threads, 0)
+        self.on_gpu = gpu_build and layers != 0
         self._n_ctx = n_ctx
         self._lock = threading.Lock()
 
-        first_tokens = [self._llm.tokenize(label.encode(), add_bos=False)[0] for label in self.labels]
-        if len(set(first_tokens)) != len(first_tokens):
-            pieces = [self._token_text(t) for t in first_tokens]
-            raise ValueError(f"labels must start with different tokens, got {pieces}")
-        self._first_tokens = first_tokens
+        self._first_tokens = self._label_tokens(self.labels)
+        self._label_cache: dict[tuple[str, ...], list[int]] = {self.labels: self._first_tokens}
 
         template = self._llm.metadata.get("tokenizer.chat_template")
         if not template:
@@ -132,12 +142,39 @@ class LlamaCppLabelScorer:
             eos_token=self._token_text(self._llm.token_eos()),
             bos_token=self._token_text(self._llm.token_bos()),
         )
-        logger.info("Loaded LLM %s (%d threads)", os.path.basename(model_path), threads)
+        logger.info(
+            "Loaded LLM %s (%d threads, %s)", os.path.basename(model_path), threads,
+            "GPU" if self.on_gpu else "CPU",
+        )
+
+    def _load(self, model_path: str, n_ctx: int, threads: int, layers: int):
+        return self._llama_cpp.Llama(
+            model_path=model_path,
+            n_ctx=n_ctx,
+            n_threads=threads,
+            n_threads_batch=threads,
+            n_gpu_layers=layers,
+            verbose=False,
+        )
+
+    def _label_tokens(self, labels: Sequence[str]) -> list[int]:
+        first_tokens = [self._llm.tokenize(label.encode(), add_bos=False)[0] for label in labels]
+        if len(set(first_tokens)) != len(first_tokens):
+            pieces = [self._token_text(t) for t in first_tokens]
+            raise ValueError(f"labels must start with different tokens, got {pieces}")
+        return first_tokens
 
     def _token_text(self, token: int) -> str:
         if token < 0:
             return ""
         return self._llm.detokenize([token], special=True).decode("utf-8", errors="replace")
+
+    def _tokens(self, messages: Sequence[Message]) -> list[int]:
+        prompt = self._formatter(messages=list(messages)).prompt
+        tokens = self._llm.tokenize(prompt.encode("utf-8"), add_bos=False, special=True)
+        if len(tokens) >= self._n_ctx:
+            raise LLMError(f"prompt has {len(tokens)} tokens, the context holds {self._n_ctx}")
+        return tokens
 
     def score(self, messages: Sequence[Message]) -> dict[str, float]:
         """Probability of each label (summing to 1), highest first.
@@ -145,10 +182,16 @@ class LlamaCppLabelScorer:
         Raises:
             LLMError: if the prompt does not fit in the model's context.
         """
-        prompt = self._formatter(messages=list(messages)).prompt
-        tokens = self._llm.tokenize(prompt.encode("utf-8"), add_bos=False, special=True)
-        if len(tokens) >= self._n_ctx:
-            raise LLMError(f"prompt has {len(tokens)} tokens, the context holds {self._n_ctx}")
+        return self._score(self._tokens(messages), self.labels, self._first_tokens)
+
+    def score_labels(self, messages: Sequence[Message], labels: Sequence[str]) -> dict[str, float]:
+        """Like `score`, for another label set (first tokens checked once per set)."""
+        labels = tuple(labels)
+        if labels not in self._label_cache:
+            self._label_cache[labels] = self._label_tokens(labels)
+        return self._score(self._tokens(messages), labels, self._label_cache[labels])
+
+    def _score(self, tokens: list[int], labels: tuple[str, ...], first_tokens: list[int]) -> dict[str, float]:
         with self._lock:
             llm = self._llm
             cached = 0
@@ -161,8 +204,26 @@ class LlamaCppLabelScorer:
             llm.n_tokens = min(cached, len(tokens) - 1)
             llm.eval(tokens[llm.n_tokens :])
             logits = self._llama_cpp.llama_get_logits_ith(llm.ctx, -1)
-            scores = [float(logits[token]) for token in self._first_tokens]
-        return label_probabilities(self.labels, scores)
+            scores = [float(logits[token]) for token in first_tokens]
+        return label_probabilities(labels, scores)
+
+    def generate(self, messages: Sequence[Message], max_tokens: int = 80) -> str:
+        """The model's reply to a chat prompt (greedy, at most `max_tokens`)."""
+        tokens = self._tokens(messages)
+        if len(tokens) + max_tokens >= self._n_ctx:
+            raise LLMError(f"prompt has {len(tokens)} tokens, too long to answer in {self._n_ctx}")
+        stop = [s for s in (self._token_text(self._llm.token_eos()), "<|im_end|>") if s]
+        with self._lock:
+            out = self._llm.create_completion(tokens, max_tokens=max_tokens, temperature=0.0, stop=stop)
+        return out["choices"][0]["text"]
+
+
+def gpu_layers() -> int:
+    """How many model layers go to the GPU: LLM_GPU_LAYERS, default all (-1); 0 = CPU only."""
+    try:
+        return int(os.getenv("LLM_GPU_LAYERS", "-1"))
+    except ValueError:
+        return -1
 
 
 def load_label_scorer(
@@ -170,6 +231,7 @@ def load_label_scorer(
     labels: Sequence[str],
     warm_up_messages: Sequence[Message] | None = None,
     n_threads: int | None = None,
+    n_gpu_layers: int | None = None,
 ) -> LlamaCppLabelScorer | None:
     """Load the model and run one warm-up call; None (logged) if anything fails.
 
@@ -182,7 +244,7 @@ def load_label_scorer(
         return None
     started = time.perf_counter()
     try:
-        scorer = LlamaCppLabelScorer(model_path, labels, n_threads=n_threads)
+        scorer = LlamaCppLabelScorer(model_path, labels, n_threads=n_threads, n_gpu_layers=n_gpu_layers)
         loaded = time.perf_counter()
         if warm_up_messages:
             scorer.score(warm_up_messages)

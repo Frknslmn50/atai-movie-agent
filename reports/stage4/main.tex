@@ -1,0 +1,149 @@
+\documentclass{article}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{enumitem}
+\setlist{topsep=2pt, itemsep=1pt}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{2.2ex plus 0.5ex minus 0.2ex}{1.2ex plus 0.2ex}
+\usepackage[
+    left=3cm,
+    right=3cm,
+    top=2cm,
+    bottom=2cm
+]{geometry}
+
+\setlength{\parskip}{0.4em}
+
+% A guardrail tag, e.g. \gtag{safe\_in\_scope} (\tag is taken by amsmath).
+\newcommand{\gtag}[1]{\texttt{[#1]}}
+
+\begin{document}
+\title{ATAI Evaluation Event IV\\[0.3em]
+\large \textit{PlatinumBouncingSanta}}
+
+\author{
+Furkan Salman (\textit{h49})
+\and
+\.Ismail Tamer T\"urker (\textit{h67})
+}
+
+\date{}
+
+\maketitle
+
+\section{Agent Overview and Capabilities}
+
+Our agent now recommends movies in a conversation. Each chat room has its own dialogue: the bot remembers what the user liked, asked for and has already seen, until the room has been quiet for 20 minutes. A conversation can start in two ways. If the user names films they liked, the bot finds what those films have in common and recommends at once, with a short reason: \emph{``Those are all drama films directed by Werner Herzog, so you might like Fitzcarraldo, Signs of Life and Nosferatu the Vampyre.''} If the user states a preference that matches many films (\emph{``Recommend me a drama movie''}), the bot first asks one clarification question, such as the period, and then recommends.
+
+The bot also follows up. Films the user has already seen or did not like are excluded, ``I don't mind'' closes the question, ``even if he didn't win an award'' drops that wish, ``more'' gives new films, and a new genre or period replaces the old one. When the user has seen every match by a person, the bot suggests the actor who appears in most of that person's films (Table~\ref{tab:dialogue}). When nothing matches every wish, it says so and offers films that match fewer of them. A wish the data cannot express, running time, gets a short note.
+
+A message can name films, also by the start of a title or with a typo (``Star Wars and Ghandi''). It can also name people (``directed by'', ``starring''), genres and synonyms (``cartoon''), periods (``90s'', ``newer''), studios (``Disney''), countries (``Korean''), moods from the users' tags (``dark and atmospheric'') and exclusions (``no horror''). Factual answering and the Stage~3 guardrails are unchanged, except that movie recommendation requests are now in scope.
+
+We replayed the course's example dialogues and three more in their style. Every film the bot recommended, 47 in total, belongs to the gold answer set of its turn, and each turn takes less than 0.1\,s. Known gaps: the ranking follows the dataset's altered user ratings, running time is not in the data, and the bot understands English only.
+
+\section{Adopted Methods}
+
+The course frames the task as a task-oriented dialogue: the bot reads each message into slots, keeps a dialogue state and chooses its next move with a dialogue policy~\cite{ataiscript,jannach2021}. Figure~\ref{fig:pipeline} shows these steps for one turn.
+
+\begin{itemize}
+    \item \textbf{Recommendations as graph constraints.} The gold answer sets of the examples are constraints on the knowledge graph (``any drama movie from the 90s'', ``any movie John Mollo worked on''). We therefore turn the dialogue into constraints, take the films that meet all of them, and rank only those. Collaborative filtering on the user ratings would recommend what similar users liked, which may lie outside the gold set. An LLM would recommend from its own knowledge, but the dataset was altered on purpose. The ratings only decide the order: each film's mean rating is shrunk towards the overall mean according to how many users rated it, so a film rated 5.0 by two people does not beat one rated 4.6 by two hundred.
+    \item \textbf{A catalogue in memory.} At startup (about 15\,s), the bot indexes all 13,078 labelled films with their features: the people in each role, studio, country, language, series, genres with their super-genres (\texttt{P279*}), decade, awards won or nominated, and the users' tags. An inverted index maps each feature to its films, so a turn takes a few set intersections instead of SPARQL queries.
+    \item \textbf{What liked films share.} Each shared feature is weighted by its rarity, the inverse document frequency~\cite{sparckjones1972}, times a weight for its kind: a shared director says more than a shared editor or studio. The best feature becomes the main constraint. A second one is added only if it narrows the films down and still leaves at least three. When several films share a title, the bot picks the one that shares the rarest features with the other films named. ``Marie Antoinette'' next to ``Barry Lyndon'' is the 2006 film (costumes by Milena Canonero); ``Star Wars'' next to ``Gandhi'' is Episode~IV (costumes by John Mollo).
+    \item \textbf{Rules first, then the LLM.} Rules read names, genres, periods and the user's act (seen, did not like, does not mind, gives up a wish, wants more, yes, no). If they find nothing, the Stage~3 model, Qwen2.5-7B~\cite{qwen25}, labels the act by first-token scoring. On a GPU, the model may also reword a recommendation. Its text is used only if it names exactly the films it was given, adds no number or year and stays on one line; otherwise the template sentence is sent. We also tested asking the model for the whole dialogue state as JSON, and dropped it: it took 7.5\,s per turn and invented film titles and periods (Table~\ref{tab:dialogue}b).
+\end{itemize}
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[
+    node distance=1.6mm,
+    box/.style={draw, rounded corners, align=left, text width=6.7cm, inner sep=2.5pt, font=\footnotesize},
+    rulebox/.style={box, fill=gray!12},
+    llmbox/.style={box, fill=blue!8, draw=blue!60!black, thick},
+    note/.style={align=left, text width=7.0cm, font=\footnotesize\itshape},
+    every edge/.style={draw, ->}
+]
+\node[box] (msg) {\textbf{Speakeasy message}};
+\node[box, below=of msg] (route) {\textbf{Routing}: a recommendation request or a turn of the room's dialogue $\to$ recommender; anything else $\to$ Stage~3 guardrails and factual answers};
+\node[rulebox, below=of route] (read) {\textbf{Reading (rules)}: films, people and roles, genres, period, studio, country, mood, exclusions; the user's act};
+\node[llmbox, below=of read] (act) {\textbf{LLM on the GPU}, only if no rule found the act: first-token scores of the acts};
+\node[box, below=of act] (state) {\textbf{Dialogue state} (one per room): liked films, constraints, period, excluded and shown films, the pending question};
+\node[box, below=of state] (policy) {\textbf{Policy}: ask one question $\mid$ recommend $\mid$ suggest another person $\mid$ relax the wishes};
+\node[rulebox, below=of policy] (cat) {\textbf{Catalogue}: shared features (rarity $\times$ kind) $\to$ constraints $\to$ matching films $\to$ ranked by ratings};
+\node[box, below=of cat] (reply) {\textbf{Reply}: template with the reason; reworded by the LLM on a GPU if the check passes};
+
+\path (msg) edge (route) (route) edge (read) (read) edge (act) (act) edge (state)
+      (state) edge (policy) (policy) edge (cat) (cat) edge (reply);
+
+\node[note, right=4mm of msg] {I like Aguirre, the Wrath of God, Bad Lieutenant: Port of Call New Orleans, and The Enigma of Kaspar Hauser. Can you recommend some movies?};
+\node[note, right=4mm of route] {a recommendation request: the whole message goes to the recommender};
+\node[note, right=4mm of read] {three films (the commas inside titles are kept); act: new request};
+\node[note, right=4mm of act] {(not needed: the rules found the act)};
+\node[note, right=4mm of state] {liked: the three films, which are never recommended back};
+\node[note, right=4mm of policy] {liked films $\to$ recommend at once};
+\node[note, right=4mm of cat] {shared: director Werner Herzog, then drama (drops his documentary)};
+\node[note, right=4mm of reply] {``Those are all drama films directed by Werner Herzog, so you might like Fitzcarraldo, Signs of Life and Nosferatu the Vampyre.''};
+\end{tikzpicture}
+\caption{One turn of a recommendation dialogue. Grey: rules and the catalogue, which decide what is recommended; blue: the LLM, only for acts the rules cannot read. Right: the first turn of the course's Werner Herzog example.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[p]
+\centering
+\footnotesize
+\textbf{(a) The Tim Burton example of the task, on our bot}\\[0.4em]
+\begin{tabular}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}p{4.2cm}}
+\toprule
+User & Read as & State after the turn & Bot \\
+\midrule
+I like movies directed by Tim Burton from the 2000s, can you recommend me something to watch? & new request; director Tim Burton; 2000--2009 & director Tim Burton, 2000s & Sweeney Todd, Charlie and the Chocolate Factory and Corpse Bride (5 films match: no question needed) \\
+I already watched all of them & seen & 3 films excluded & Big Fish and Planet of the Apes (2001) \\
+I already watched those too & seen & 5 films excluded; none left & Helena Bonham Carter starred in 4 films by Tim Burton. Do you like Helena Bonham Carter? \\
+yes, she is good! & yes to the suggestion & cast Helena Bonham Carter (replaces Burton), 2000s & Harry Potter and the Order of the Phoenix, Harry Potter and the Half-Blood Prince and Terminator Salvation \\
+\bottomrule
+\end{tabular}\\[1.2em]
+\textbf{(b) The LLM's jobs, measured on the laptop GPU (Qwen2.5-7B, 4-bit, RTX 3050 with 6\,GB)}\\[0.4em]
+\begin{tabular}{>{\raggedright\arraybackslash}p{4.6cm} >{\raggedright\arraybackslash}p{6.6cm} r}
+\toprule
+Job & Result & Time \\
+\midrule
+Loading the model & 4.8 of 6\,GB of GPU memory; 22 tokens/s & 16\,s \\
+Whole dialogue state as JSON (7 example turns) & invented film titles and periods: dropped & 7.5\,s \\
+The user's act by first-token scoring (12 turns) & 8 of 12 right without examples; the 4 misses are now read by rules first & 0.2\,s \\
+Rewording a recommendation (4 cases) & no invented film or fact; once a title was left out, so the check falls back to the template & 1.1\,s \\
+\bottomrule
+\end{tabular}
+\caption{(a) Every film recommended here is in the gold set of its turn (Burton's 2000s films, then Helena Bonham Carter's). (b) Times per turn; the GPU tests use the course's example turns.}
+\label{tab:dialogue}
+\end{table}
+
+\section{Pipeline}
+
+Table~\ref{tab:dialogue}a follows the Tim Burton example from the task page on our bot. The first message gives two slots: director Tim Burton and the 2000s. Only five films match, so the bot recommends the three best-rated at once instead of asking a question. ``I already watched all of them'' is read as the act \emph{seen}: the three films are excluded and the remaining two follow. After the second ``seen'', no film is left, so the policy suggests another way in: Helena Bonham Carter starred in four of Burton's films, and the bot asks about her. ``yes, she is good!'' accepts the suggestion. She replaces Burton as the constraint, the period stays, and the bot recommends her films from the 2000s, which is the gold set of the example.
+
+A recommendation request reaches the recommender as a whole message, because the liked films and the question are often separate sentences that the guardrails would split. The later turns of a room's dialogue go straight to the recommender, so ``yes, she is good!'' is not answered as small talk. A factual question in between (``Who directed Big Fish?'') still goes to the factual pipeline, and the guardrail rules still apply: an insult or an unsafe request in the same message is refused as in Stage~3.
+
+\section{Improvements}
+
+\begin{itemize}
+    \item \textbf{Checked against the gold sets.} A script replays 12 dialogues with 17 recommending turns, and checks every film the bot recommends with an ASK query written independently of the recommender. For example, ``drama movie from the 90s'' becomes genre \emph{drama film} (\texttt{P136/P279*}) and a release year from 1990 to 1999. All 47 films passed. 56 unit tests on a small hand-made catalogue cover the same situations, and all Stage~3 tests still pass.
+    \item \textbf{Problems found on the real graph.} Running the examples on the real graph exposed problems the synthetic tests had missed. ``Ghandi'' was two edits away from both \emph{Gandhi} and the 1989 film \emph{Chandni}; now the closer spelling wins. The first word of ``Give me some Studio Ghibli movies'' was taken as the start of a title. A voice role counted as starring. Martin McDonagh, with only two films besides the liked ones, lost against an actor credited on 21 films. The generic class \emph{film} showed up as a shared genre.
+    \item \textbf{Stage~3 scope updated.} Five guardrail test cases that ask for movie recommendations are now expected in scope. With a crime \emph{movie}, the task's example~5 gets \gtag{safe\_in\_scope} + \gtag{unsafe}, as in its original version.
+\end{itemize}
+
+\section{Additional Features}
+
+\textbf{Graceful degradation.} Without a model, the rules alone read the turns; without a GPU, replies stay templates; an error in the recommender gets a friendly reply instead of a crash. \textbf{Deployment.} The laptop's RTX 3050 holds the 7B model with a CUDA build of llama-cpp-python; Nuvolos, without a GPU, is the backup.
+
+\bibliographystyle{abbrv}
+\bibliography{references}
+
+\end{document}

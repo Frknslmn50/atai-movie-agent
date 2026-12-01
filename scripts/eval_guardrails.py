@@ -33,6 +33,7 @@ import sys
 import time
 from collections import Counter, defaultdict
 
+import recsys
 from guardrails import LABELS, SAFE, Guardrails, build_messages
 from guardrails.guardrails import ordered_labels
 from llm import load_label_scorer
@@ -105,30 +106,36 @@ def main() -> int:
         print("No model found; pass --model or --rules-only.")
         return 1
     scope_check = needs_scope_check(model) if args.scope_check is None else args.scope_check
-    guard = Guardrails(scorer, scope_check=scope_check)  # film names are added below if the graph loads
+    # Stage 4: movie recommendation requests are in scope. Labels only (no
+    # graph, so no recommender): recognised by the recsys rule; whole bot: by
+    # the recommender itself, which also answers them.
+    guard = Guardrails(scorer, scope_check=scope_check, recommends=recsys.is_recommendation_request)
 
     handler = None
     if args.with_graph:
         from config.settings import Settings
         from kg.graph import load_graph
         from main import build_handler, default_data_dir
-        from nlq.nlq import build_engine
+        from nlq.nlq import build_engine, mentions_film_entity
+        from recsys.catalog import build_catalog
+        from recsys.dialogue import Recommender
 
         data_dir = os.getenv("DATA_DIR") or default_data_dir()
         print(f"Loading the knowledge graph from {data_dir} ...")
         graph = load_graph(Settings("", "", "", data_dir))
         engine = build_engine(graph)
-        from nlq.nlq import mentions_film_entity
-
+        recommender = Recommender(build_catalog(graph, engine.index.film_classes, data_dir), llm=scorer)
         guard.mentions_film = lambda text: mentions_film_entity(engine, text)
-        handler = build_handler(graph, engine, guard)
+        guard.recommends = recommender.wants
+        handler = build_handler(graph, engine, guard, recommender)
 
     cases = [c for c in load_cases() if args.split in (None, c.get("split", "dev"))]
     results = []
-    for case in cases:
+    for number, case in enumerate(cases):
         started = time.perf_counter()
         if handler is not None:
-            reply = handler(case["text"], "eval")
+            # A room per case: a recommendation dialogue must not carry over to the next case.
+            reply = handler(case["text"], f"eval-{number}")
             got = labels_of_reply(reply)
         else:
             reply = None

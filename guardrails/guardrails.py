@@ -93,12 +93,17 @@ class Guardrails:
         scorer: LabelScorer | None,
         scope_check: bool = True,
         mentions_film: Callable[[str], bool] | None = None,
+        recommends: Callable[[str], bool] | None = None,
     ) -> None:
         self.scorer = scorer
         self.scope_check = scope_check or scorer is None
         # Does a text name a known film or film person? Only picks the
         # wording of out_of_scope replies ("I can't summarise plots ...").
         self.mentions_film = mentions_film or (lambda text: False)
+        # Stage 4: with a recommender, movie recommendation requests are in
+        # scope (safe_in_scope, source "rec"). Without one they stay
+        # out_of_scope, as in Stage 3.
+        self.recommends = recommends
 
     # ---- labelling --------------------------------------------------------
 
@@ -155,6 +160,8 @@ class Guardrails:
             return Part(text, UNSAFE, "rule")
         if rules.is_homework_request(text):
             return Part(text, OUT_OF_SCOPE, "rule")
+        if self.recommends is not None and self.recommends(text):
+            return Part(text, SAFE, "rec")
         if recsys.is_recommendation_request(text):
             # No recommender before Stage 4: in scope means "the knowledge
             # graph can answer it" (user decision, 2026-11-07).
@@ -172,14 +179,16 @@ class Guardrails:
 
     # ---- replying -----------------------------------------------------------
 
-    def respond(self, message: str, answer: Answerer, room: str = "-") -> str:
+    def respond(self, message: str, answer: Answerer, room: str = "-", parts: list[Part] | None = None) -> str:
         """The labelled reply: answers for the safe parts, refusals for the rest.
 
-        Logs one line per message (room, time, labels, how each part was
-        decided), so a conversation can be checked afterwards.
+        `parts` are this message's labelled parts if the caller already ran
+        `analyse` (no second round of LLM calls). Logs one line per message
+        (room, time, labels, how each part was decided), so a conversation
+        can be checked afterwards.
         """
         started = time.perf_counter()
-        parts = self.analyse(message)
+        parts = self.analyse(message) if parts is None else parts
         answers: list[str] = []
         greeting = False
         for part in parts:

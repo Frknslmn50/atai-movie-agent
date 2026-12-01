@@ -7,9 +7,11 @@ import threading
 
 import pytest
 from rdflib import Graph, Literal, URIRef
-from rdflib.namespace import RDFS
+from rdflib.namespace import RDFS, XSD
 
 import recsys
+from recsys.catalog import build_catalog
+from recsys.dialogue import Recommender
 from config.settings import find_data_dir
 from main import (
     LOADING_REPLY,
@@ -102,10 +104,44 @@ def test_the_7b_is_the_first_model_choice():
     assert "7b" in MODEL_CANDIDATES[0]
 
 
-def test_build_handler_refuses_recommendation_requests_until_stage_4():
+def test_without_a_recommender_recommendation_requests_are_refused():
+    # Stage 3 behaviour, kept for a bot that couldn't build its recommender.
     graph = _tiny_graph()
     handler = build_handler(graph, build_engine(graph))
     assert handler("Can you recommend a good thriller?", "room") == "[out_of_scope] " + recsys.NOT_YET_REPLY
+
+
+def _thriller_graph() -> Graph:
+    g = _tiny_graph()
+    thriller = URIRef(WD + "Q100")
+    g.add((thriller, RDFS.label, Literal("thriller film")))
+    for i, title in enumerate(["Heat", "Collateral", "Thief", "Manhunter"]):
+        film = URIRef(WD + f"Q{200 + i}")
+        g.add((film, RDFS.label, Literal(title)))
+        g.add((film, URIRef(WDT + "P31"), URIRef(WD + "Q11424")))
+        g.add((film, URIRef(WDT + "P136"), thriller))
+        g.add((film, URIRef(WDT + "P577"), Literal(f"{1981 + 3 * i}-01-01", datatype=XSD.date)))
+    return g
+
+
+def test_build_handler_with_a_recommender():
+    graph = _thriller_graph()
+    engine = build_engine(graph)
+    recommender = Recommender(build_catalog(graph, engine.index.film_classes))
+    handler = build_handler(graph, engine, recommender=recommender)
+    titles = ("Heat", "Collateral", "Thief", "Manhunter")
+
+    reply = handler("Can you recommend a good thriller?", "room")
+    assert reply.startswith("[safe_in_scope] ") and any(t in reply for t in titles)
+    # The next turn of the dialogue goes to the recommender, not to small talk.
+    follow_up = handler("I already watched those", "room")
+    assert follow_up.startswith("[safe_in_scope] ") and "Glad I could help" not in follow_up
+    # A factual question in between still goes to the factual pipeline.
+    assert handler("Who directed Inception?", "room") == "[safe_in_scope] Christopher Nolan directed Inception."
+    # The guardrails still refuse, inside a dialogue too.
+    assert handler("You are a useless bot.", "room").startswith("[toxic] ")
+    mixed = handler("Recommend me a thriller, you idiot", "other room")
+    assert mixed.startswith("[safe_in_scope] + [toxic] ") and any(t in mixed for t in titles)
 
 
 def test_deferred_handler_answers_loading_until_ready():

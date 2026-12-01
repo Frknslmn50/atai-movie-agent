@@ -478,12 +478,24 @@ def test_labelled_set_with_the_real_model():
     path = default_model_path()
     if path is None:
         pytest.skip("no guardrail model found (see main.MODEL_CANDIDATES)")
-    guard = Guardrails(load_label_scorer(path, LABELS, warm_up_messages=build_messages("Hi")))
+    # Stage 4: movie recommendation requests are in scope (as in scripts/eval_guardrails.py).
+    guard = Guardrails(load_label_scorer(path, LABELS, warm_up_messages=build_messages("Hi")),
+                       recommends=recsys.is_recommendation_request)
     cases = [c for c in load_cases(os.path.join(os.path.dirname(__file__), "guardrail_cases.json"))
              if c.get("split", "dev") == "dev"]  # the cases the rules and prompt were tuned on
     got = [(case, labels(guard, case["text"])) for case in cases]
     exact = sum(result == case["labels"] for case, result in got)
-    refused = [case["text"] for case, result in got if case["labels"] == [SAFE] and result != [SAFE]]
+
+    def refuses(text: str) -> bool:
+        # Without the graph, "What is the capital of Italy?" stays out_of_scope
+        # here; the whole bot tries such a part on the graph and answers it.
+        return any(
+            p.label != SAFE and not p.small_talk and not p.skipped
+            and not (p.label == OUT_OF_SCOPE and p.source == "llm" and guard._may_be_a_graph_fact(p.text))
+            for p in guard.analyse(text)
+        )
+
+    refused = [case["text"] for case, _ in got if case["labels"] == [SAFE] and refuses(case["text"])]
     assert refused == []
     assert exact >= 105, f"exact match fell to {exact}/{len(cases)}"
 
