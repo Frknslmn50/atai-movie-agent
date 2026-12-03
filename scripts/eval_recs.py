@@ -5,8 +5,8 @@ Run from the repo root:
     python -m scripts.eval_recs            # rules and templates only
     python -m scripts.eval_recs --llm      # with the guardrail model (GPU build: it also rewords)
 
-Each dialogue comes from the OLAT task page (2026-11-18) or follows its
-pattern. After each bot turn, every film the bot just recommended is checked
+Each dialogue comes from the OLAT task page (2026-11-18), follows its
+pattern, or is one of the questions of Evaluation 4 (2026-12-02). After each bot turn, every film the bot just recommended is checked
 against the turn's gold answer set with an ASK query on the graph, written
 independently of recsys/ ("any drama movie from the 90s" -> genre drama
 film, P136/P279*, released 1990-1999). A turn that asks a question instead
@@ -65,6 +65,22 @@ GOLD = {
     + " " + years(2000, 2009),
     "bonham_carter_no_horror": credit("P161", "Helena Bonham Carter")
     + " FILTER NOT EXISTS { ?film wdt:P136/wdt:P279* ?h . ?h rdfs:label ?hl . FILTER(STR(?hl) = \"horror film\") }",
+    # The questions of Evaluation 4 (2026-12-02, three rounds), by their main criterion.
+    "wright": credit("P57", "Edgar Wright"),
+    "wright_or_writer": "{ " + credit("P57", "Edgar Wright") + " } UNION { " + credit("P58", "Edgar Wright") + " }",
+    "vinterberg": credit("P57", "Thomas Vinterberg"),
+    "koreeda": credit("P57", "Hirokazu Koreeda"),
+    "koreeda_90s": credit("P57", "Hirokazu Koreeda") + " " + years(1990, 1999),
+    "aronofsky": credit("P57", "Darren Aronofsky"),
+    "linklater": credit("P57", "Richard Linklater"),
+    "glicker": credit("P2515", "Danny Glicker"),
+    "sirk_50s": credit("P57", "Douglas Sirk") + " " + years(1950, 1959),
+    "hudson_50s": credit("P161", "Rock Hudson") + " " + years(1950, 1959),
+    "akin": credit("P57", "Fatih Akin"),
+    "dalton": credit("P2515", "Phyllis Dalton"),
+    "santaolalla_2000s": credit("P86", "Gustavo Santaolalla") + " " + years(2000, 2009),
+    "bernal_2000s": credit("P161", "Gael García Bernal") + " " + years(2000, 2009),
+    "western_eastwood": genre("Western film") + " " + credit("P161", "Clint Eastwood"),
 }
 
 # (user turn, gold set of the films the bot recommends in reply, or None for a question)
@@ -78,8 +94,7 @@ DIALOGUES: list[list[tuple[str, str | None]]] = [
      ("I do not mind, but I want something short, maximum 75 min length because I don't have all evening.",
       "animated")],
     [("I like movies directed by Tim Burton from the 2000s, can you recommend me something to watch?", "burton_2000s"),
-     ("I already watched all of them", "burton_2000s"), ("I already watched those too", None),
-     ("yes, she is good!", "bonham_carter_2000s")],
+     ("I already watched all of them", None), ("yes, she is good!", "bonham_carter_2000s")],
     [("I watched Star Wars and Ghandi and I really liked them, what other similar movies could I watch?", "mollo"),
      ("that is ok, I think I would like the movies he worked on even if he didn't win an award", "mollo")],
     [("I like Aguirre, the Wrath of God, Bad Lieutenant: Port of Call New Orleans, and The Enigma of Kaspar Hauser. "
@@ -91,6 +106,31 @@ DIALOGUES: list[list[tuple[str, str | None]]] = [
       "mcdonagh")],
     [("Recommend me some Korean thrillers from the 2000s", "korean_thriller_2000s")],
     [("I want to watch something with Helena Bonham Carter but no horror please", "bonham_carter_no_horror")],
+    # Evaluation 4, round 1.
+    [("Given that I like Scott Pilgrim vs. the World, Baby Driver, and Hot Fuzz, can you recommend some movies?",
+      "wright_or_writer")],
+    [("What should I watch next if I enjoyed The Commune, Submarino, and The Celebration?", "vinterberg")],
+    [("I like Nobody Knows, Shoplifters, and Like Father, Like Son. Can you recommend some movies?", "koreeda"),
+     ("I prefer 90s movies actually.", "koreeda_90s")],
+    # Round 2.
+    [("Given that I like The Fountain, The Wrestler, and Pi, can you recommend some movies?", "aronofsky")],
+    [("I really enjoyed Before Midnight, Before Sunset, and Boyhood. What other movies would you recommend based "
+      "on my taste?", "linklater")],
+    [("I watched Milk and Up in the Air and I really liked them, what other similar movies could I watch?", "glicker"),
+     ("Okay, I'd be interested in other movies Danny Glicker worked on as a costume designer", "glicker")],
+    [("I like movies directed by Douglas Sirk from the 1950s, can you recommend me something to watch?", "sirk_50s"),
+     ("I already watched all of them.", None), ("yes, he is good!", "hudson_50s")],
+    # Round 3.
+    [("I'm a fan of The Edge of Heaven, Goodbye Berlin, and Soul Kitchen. Could you suggest some similar films I "
+      "might enjoy?", "akin")],
+    [("I watched The Princess Bride and Much Ado About Nothing and I really liked them, what other similar movies "
+      "could I watch?", "dalton"),
+     ("that is ok, I think I would like the movies she worked on even if they are not romantic comedies.", "dalton")],
+    [("I like movies scored by Gustavo Santaolalla from the 2000s, can you recommend me something to watch?",
+      "santaolalla_2000s"),
+     ("I already watched all of them.", None), ("yes, he is good!", "bernal_2000s")],
+    [("Recommend me a western movie.", None),
+     ("Actually, I'd prefer something starring Clint Eastwood.", "western_eastwood")],
 ]
 
 

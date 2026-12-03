@@ -159,11 +159,10 @@ def suggestion_question(c: Constraint) -> str:
     return f"Sure! How about {suggestion_phrase(c)}?"
 
 
-def pivot_question(person: str, other: str, count: int) -> str:
-    return (
-        f"You've seen those already. {other} starred in {count} films by {person}. "
-        f"Do you like {other}?"
-    )
+def pivot_question(person: str | None, other: str, count: int) -> str:
+    """Another way in after "I've seen all of them": an actor of `person`'s films, or of the films shown."""
+    where = f"{count} films by {person}" if person else f"{count} of the films I suggested"
+    return f"You've seen those already. {other} starred in {where}. Do you like {other}?"
 
 
 def no_match(query: Query, relaxed: Query | None, titles: Sequence[str]) -> str:

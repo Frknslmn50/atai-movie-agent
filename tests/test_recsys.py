@@ -124,6 +124,10 @@ def catalog() -> Catalog:
         _add(cat, f"Filler Comedy {i}", 1950 + i, [("genre", COMEDY), ("country", USA)], rating=2.0)
     for i in range(6):
         _add(cat, f"Nineties Drama {i}", 1990 + i, [("genre", DRAMA)], rating=3.0 + i / 10)
+    # Titles that are also ordinary words (Evaluation 4: "Given that I like The Fountain, The Wrestler, and Pi").
+    _add(cat, "The Giver", 2014, [("country", USA)], votes=40)
+    _add(cat, "Pi", 1998, [("country", USA)], votes=40)
+    _add(cat, "Her", 2013, [("country", USA)], votes=40)
     return cat
 
 
@@ -204,6 +208,16 @@ def test_titles_with_commas_and_colons(reader, catalog):
 def test_a_title_start_and_a_typo(reader, catalog):
     u = reader.read("I watched Star Wars and Ghandi and I really liked them, what other similar movies could I watch?")
     assert labels(catalog, u.films) == ["Star Wars: Episode IV – A New Hope", "Gandhi"]
+
+
+def test_given_is_not_the_giver_and_short_titles_count_in_a_list_of_films(reader, catalog):
+    u = reader.read("Given that I like The Witch, Get Out, and Pi, can you recommend some movies?")
+    assert labels(catalog, u.films) == ["The Witch", "Get Out", "Pi"]
+    u = reader.read("I liked The Witch, Get Out and Her. What else would you recommend?")
+    assert labels(catalog, u.films) == ["The Witch", "Get Out", "Her"]
+    # Outside a list of films they stay words.
+    assert labels(catalog, reader.read("I liked The Witch and her acting").films) == ["The Witch"]
+    assert reader.read("Given the choice, I like her movies").films == []
 
 
 def test_quoted_titles_and_negated_films(reader, catalog):
@@ -312,15 +326,42 @@ def test_dont_mind_and_length_note(bot, monkeypatch):
     assert "Cartoon" in reply
 
 
-def test_seen_everything_by_a_director_pivots_to_an_actor(bot):
+def test_seen_all_of_them_pivots_to_the_actor_most_of_the_directors_films_share(bot):
+    # The course's dialogues (OLAT, Evaluation 4): recommend -> "watched all of them" -> an actor -> "yes".
     first = bot.respond("I like movies directed by Tim Burton from the 2000s, can you recommend me something?", "r5")
     assert first.startswith("Here are some 2000s films directed by Tim Burton")
-    bot.respond("I already watched all of them", "r5")
-    question = bot.respond("I already watched those too", "r5")
-    assert "Helena Bonham Carter" in question and question.endswith("?")
+    question = bot.respond("I already watched all of them", "r5")
+    assert "Helena Bonham Carter" in question and "Tim Burton" in question and question.endswith("?")
     reply = bot.respond("yes, she is good!", "r5")
     assert "Harry Potter and the Order of the Phoenix" in reply
     assert "Fight Club" not in reply  # 1999: the 2000s still hold
+
+
+def test_no_to_the_suggested_actor_brings_the_directors_other_films(bot):
+    first = bot.respond("I like movies directed by Tim Burton from the 2000s, can you recommend me something?", "r5b")
+    bot.respond("I already watched all of them", "r5b")
+    reply = bot.respond("no, not really", "r5b")
+    rest = [t for t in ("Big Fish", "Corpse Bride", "Sweeney Todd", "Charlie and the Chocolate Factory",
+                        "Planet of the Apes") if t not in first]
+    assert rest and all(title in reply for title in rest)
+    # Seen those too: the actor is not offered twice, and nothing is left.
+    again = bot.respond("I already watched all of them", "r5b")
+    assert "Do you like" not in again
+
+
+def test_seen_a_named_film_or_seen_without_a_shared_actor_just_goes_on(bot):
+    bot.respond("Can you recommend some horror movies?", "r5c")
+    reply = bot.respond("I already watched all of them", "r5c")
+    assert "Do you like" not in reply and "might like" in reply
+
+
+def test_other_films_of_a_named_person_drop_what_was_only_inferred(bot):
+    # Evaluation 4: "Okay, I'd be interested in other movies Danny Glicker worked on as a costume designer".
+    first = bot.respond("I enjoyed The Grand Budapest Hotel and Barry Lyndon. Can you recommend some movies?", "r6b")
+    assert "Academy Award" in first and "A Clockwork Orange" not in first  # the shared award narrows the films
+    reply = bot.respond("Okay, I'd be interested in other movies Milena Canonero worked on as a costume designer", "r6b")
+    assert "A Clockwork Orange" in reply and "couldn't find" not in reply
+    assert not any(title in reply for title in ("The Grand Budapest Hotel", "Barry Lyndon"))
 
 
 def test_even_if_without_an_award_keeps_the_person(bot):

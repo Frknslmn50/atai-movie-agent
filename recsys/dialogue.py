@@ -92,6 +92,7 @@ class State:
     questions: int = 0
     from_seeds: bool = False
     updated: float = 0.0
+    suggested: list[Constraint] = field(default_factory=list)  # people already offered as another way in
 
 
 class Recommender:
@@ -273,12 +274,26 @@ class Recommender:
         return self._recommend(state, "first" if not state.shown else "after_feedback")
 
     def _on_seen(self, state: State, u: Understood, text: str) -> str:
+        """The films are left out. "I already watched all of them" (no film
+        named) also asks for another way in: the bot names the actor most of
+        those films share and asks about them, as in the course's dialogues
+        (Evaluation 4: "Most of those Douglas Sirk movies star Rock Hudson. Do
+        you like this actor?"). Without such an actor the next films follow."""
+        state.pending = None
+        all_of_them = not u.films and bool(state.shown)
+        state.excluded.update(u.films or state.shown[-SHOW:])
+        self._apply(state, u, with_films=False)
+        if all_of_them and not u.has_preferences():
+            pivot = self._pivot(state)
+            if pivot:
+                return pivot
+        return self._recommend(state, "after_feedback")
+
+    def _on_dislike(self, state: State, u: Understood, text: str) -> str:
         state.pending = None
         state.excluded.update(u.films or state.shown[-SHOW:])
         self._apply(state, u, with_films=False)
         return self._recommend(state, "after_feedback")
-
-    _on_dislike = _on_seen
 
     def _on_drop(self, state: State, u: Understood, text: str) -> str:
         state.pending = None
@@ -302,6 +317,11 @@ class Recommender:
 
     def _on_more(self, state: State, u: Understood, text: str) -> str:
         state.pending = None
+        if state.from_seeds and any(c.kind in PERSON_KINDS for c in u.constraints):
+            # "I'd be interested in other movies Danny Glicker worked on": the
+            # wish is now said outright, so what was only inferred from the
+            # liked films (their decade, an award) no longer narrows it.
+            state.query = Query([], list(state.query.negatives), None)
         self._apply(state, u, with_films=False)
         return self._recommend(state, "more")
 
@@ -417,20 +437,28 @@ class Recommender:
         return template
 
     def _pivot(self, state: State) -> str | None:
-        """Everything by the person asked for is seen: suggest the actor who appears most in their films."""
-        person = next((c for c in state.query.constraints if c.kind in PERSON_KINDS), None)
-        if person is None:
-            return None
-        base = matching(self.catalog, Query([person], period=state.query.period))
-        found = frequent_collaborator(self.catalog, base, "cast", skip=person.values)
+        """Another way in: the actor who appears most in the films of the person
+        asked for (or, without a person, in the films shown so far). Only if
+        that actor has films the user hasn't seen, and once per actor."""
+        query = state.query
+        person = next((c for c in query.constraints if c.kind in PERSON_KINDS), None)
+        if person is not None:
+            base = matching(self.catalog, Query([person], period=query.period))
+            found = frequent_collaborator(self.catalog, base, "cast", skip=person.values)
+        else:
+            found = frequent_collaborator(self.catalog, state.shown, "cast")
         if found is None:
             return None
         value, count = found
         actor = Constraint("cast", frozenset([value]), self.catalog.label(value))
-        if any(c == actor for c in state.query.constraints):
+        if actor in query.constraints or actor in state.suggested:
             return None
+        rest = [c for c in query.constraints if c != person]
+        if not matching(self.catalog, Query(rest + [actor], list(query.negatives), query.period), state.excluded):
+            return None
+        state.suggested.append(actor)
         state.pending = Pending("suggest", actor, replaces=person)
-        return wording.pivot_question(person.label, actor.label, count)
+        return wording.pivot_question(person.label if person is not None else None, actor.label, count)
 
     def _relax(self, state: State) -> Query | None:
         """The query without its least telling wish (or the period, or the negatives) that has matches."""
