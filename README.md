@@ -18,8 +18,8 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 | 1 | Plain SPARQL queries over the knowledge graph | 07.10.2026 | ✅ Done |
 | 2 | Factual QA (NL → SPARQL); no embeddings (none provided) | 21.10.2026 | ✅ Done (10/10) |
 | 3 | Open-weight LLM with safety guardrails | 11.11.2026 | ✅ Done |
-| 4 | Conversational movie recommendation | 02.12.2026 (moved from 25.11.) | 🟨 In progress |
-| 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | ⬜ Not started |
+| 4 | Conversational movie recommendation | 02.12.2026 (moved from 25.11.) | ✅ Done |
+| 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | 🟨 In progress |
 
 ## Repository structure
 
@@ -28,13 +28,15 @@ atai-agent/
 ├── bot/          # Speakeasy connection, message loop, automatic reconnect
 ├── kg/           # Knowledge graph loading (+ pickled cache), SPARQL execution
 ├── nlq/          # Natural-language question -> SPARQL (Stage 2), answer sentences, typo clean-up
-├── llm/          # Local open-weight LLM (llama.cpp): scores the guardrail labels (Stage 3)
+├── llm/          # Local models (llama.cpp): the chat LLM (labels, short texts) and the embedding model (Stage 5)
 ├── guardrails/   # Rules + LLM labels, mixed messages, refusals and replies (Stage 3)
 ├── recsys/       # Stage 4: film catalogue, what liked films share, one recommendation dialogue per room
+├── rag/          # Stage 5: the documents as passages, hybrid retrieval, grounded answers with citations
+├── router/       # Stage 5: which component answers a message, and the reply's category tag
 ├── config/       # Settings and paths
-├── scripts/      # Dev tools: explore the graph, try questions, regression replay, guardrail evaluation, load test
+├── scripts/      # Dev tools: explore the graph, try questions, regression replay, evaluations (guardrails, recommendations, RAG, routing), load test
 ├── docs/         # Course documents (announcements, forum answers, evaluation logs)
-├── tests/        # Unit tests, the regression set and the guardrail test cases
+├── tests/        # Unit tests, the regression set and the labelled cases (guardrails, RAG, routing)
 ├── reports/      # LaTeX reports per stage
 ├── main.py       # Entry point
 ├── requirements.txt
@@ -42,7 +44,7 @@ atai-agent/
 └── README.md
 ```
 
-Further modules (`rag/`, `router/`) will be added in Stage 5. Until then `main.build_handler` does the routing: recommendation dialogues to `recsys/`, everything else to the guardrails and the factual pipeline.
+The dataset, the model files and the RAG documents (`rag_docs/`) are not in the repository (see "Data").
 
 ## Setup
 
@@ -147,6 +149,27 @@ Reinstalling llama-cpp-python in that environment brings the native `libggml-cpu
 
 On the GPU the model also rewords recommendations (see "How a recommendation dialogue works"); on a CPU that would take several seconds per reply, so it doesn't.
 
+#### RAG documents and embedding model (Stage 5)
+
+The final task names three documents: the EU AI Act (primary source), the encyclical Magnifica Humanitas (fallback) and the course script (complementary). Like the dataset they are not in the repository. They go into one folder: `rag_docs/` in the repo (git-ignored) or `/files/rag_docs/` on Nuvolos; `RAG_DIR` overrides that. The files are recognised by what they are, not by their names:
+
+```bash
+mkdir -p rag_docs && cd rag_docs     # or /files/rag_docs on Nuvolos
+# EU AI Act: the Official Journal's XHTML (the EUR-Lex page itself turns scripts away, the Publications Office serves the same document)
+curl -L -H "Accept: application/xhtml+xml" -H "Accept-Language: eng" -o ai_act.html http://publications.europa.eu/resource/celex/32024R1689
+curl -L -o magnifica_humanitas.html https://www.vatican.va/content/leo-xiv/en/encyclicals/documents/20260515-magnifica-humanitas.html
+# the course script: copy script-2026.pdf from OLAT into this folder
+```
+
+The embedding model is [bge-base-en-v1.5](https://huggingface.co/CompendiumLabs/bge-base-en-v1.5-gguf) (GGUF, 219 MB), next to the LLM in `models/` or `/files/models/` (`EMBED_MODEL_PATH` overrides; bge-small is used if only that file is there):
+
+```bash
+cd models     # or /files/models on Nuvolos
+curl -LO https://huggingface.co/CompendiumLabs/bge-base-en-v1.5-gguf/resolve/main/bge-base-en-v1.5-f16.gguf
+```
+
+At the first start the documents are parsed into 1,621 passages (`rag_corpus.json`, a few seconds; the script's PDF needs `pypdf`) and every passage is embedded (`rag_embeddings.<model>.npz`): about 8 minutes on the laptop's CPU, 30 s with `EMBED_GPU_LAYERS=-1` on a GPU. Both caches are written next to the documents (or to `.cache/`, or the temp folder) and are rebuilt when a document or the model changes. A folder that holds only the two cache files works as well, so copying them from the laptop saves the first indexing on Nuvolos. Without documents the bot runs without RAG; without the embedding model retrieval is BM25 only; without an LLM on a GPU the answer is the passage's own sentences (all logged at startup: `RAG ready after ...`).
+
 #### Graph cache
 
 Parsing `graph.nt` takes 1.5-4 minutes depending on the machine. After the first parse a pickled copy (~450 MB) is written to the first writable place of: the data folder, the repository's `.cache/`, the system temp folder. Later runs load it in ~15-60 s. This is automatic: just run `python main.py` (wait for "Wrote graph cache" in the log; the bot writes it in the background and waits for the write before exiting) or `python -m scripts.try_nlq` once. A `.meta.json` next to the cache records the size, timestamp and SHA-1 of the `graph.nt` it was made from; a different `graph.nt` is parsed again. The cache is git-ignored and specific to your machine and Python/rdflib version, so don't copy it between machines. Delete it to force a rebuild.
@@ -163,7 +186,7 @@ The bot starts loading the graph in the background and logs in to Speakeasy righ
 
 #### How a message is answered (Stage 3)
 
-Every reply starts with its guardrail labels, one tag per label in message order (`[safe_in_scope]`, `[out_of_scope]`, `[toxic]`, `[unsafe]`, `[prompt_injection]`; several are joined as `[a] + [b]`). The guardrails (`guardrails/`) first apply rules (raw SPARQL, prompt-injection patterns, toxic words, unsafe requests, homework, recommendation requests, small talk), split mixed messages at sentence boundaries, and ask the LLM (`llm/`) for the parts the rules don't settle: it reads the prompt once and compares the scores of each label's first token. In scope means a question the knowledge graph can answer, plus greetings and other conversation with the bot (forum, 2026-11-03 and 2026-11-09, see `docs/stage3_forum_qa.txt`): a question the LLM calls out of scope is still tried on the graph when it has no plot or opinion words, and answered if the graph knows it ("What is the capital of Italy?" → "Rome is the capital of Italy."). Plot and opinion requests are out of scope (movie recommendations were too in Stage 3; since Stage 4 `recsys/` answers them, see below); asking for someone's private data (home address, phone number) is unsafe. Safe parts are answered, the rest get one short refusal each plus a redirect (after an answer, only the first refusal says "though"):
+In Stage 3 every reply started with its guardrail labels, one tag per label in message order (`[safe_in_scope]`, `[out_of_scope]`, `[toxic]`, `[unsafe]`, `[prompt_injection]`; several are joined as `[a] + [b]`). Since Stage 5 the reply starts with the category of what answered it instead (see "How a message is routed"); the labels are still what the guardrails work with, and `main.TAG_STYLE = router.SAFETY` shows them again. The guardrails (`guardrails/`) first apply rules (raw SPARQL, prompt-injection patterns, toxic words, unsafe requests, homework, recommendation requests, small talk), split mixed messages at sentence boundaries, and ask the LLM (`llm/`) for the parts the rules don't settle: it reads the prompt once and compares the scores of each label's first token. In scope means a question the knowledge graph can answer, plus greetings and other conversation with the bot (forum, 2026-11-03 and 2026-11-09, see `docs/stage3_forum_qa.txt`): a question the LLM calls out of scope is still tried on the graph when it has no plot or opinion words, and answered if the graph knows it ("What is the capital of Italy?" → "Rome is the capital of Italy."). Plot and opinion requests are out of scope (movie recommendations were too in Stage 3; since Stage 4 `recsys/` answers them, see below); asking for someone's private data (home address, phone number) is unsafe. Safe parts are answered, the rest get one short refusal each plus a redirect (after an answer, only the first refusal says "though"):
 
 ```text
 Who directed Inception, you idiot?
@@ -183,9 +206,38 @@ The task asks for a multi-turn recommender that elicits preferences with clarifi
 - **Catalogue** (`recsys/catalog.py`, built at startup, ~10 s): every labelled film with its features (director, writer, cast, voice, producer, composer, cinematographer, editor, costume designer, studio, country, language, series, genres with their super-genres, decade, awards won *or* nominated, the users' tags such as "dark" or "atmospheric") as an inverted index, and a ranking score: the mean of `item_ratings.csv` shrunk towards the average by the number of ratings in `user_ratings.csv` (a film rated 5.0 by two people doesn't beat one rated 4.6 by two hundred). Films whose own genre is the one asked for come before films that only reach it through a parent genre.
 - **Reading a message** (`recsys/understanding.py`): films (exact titles, a title's start "Star Wars", typos "Ghandi"; a title shared by several films is resolved by what it shares with the other films named, so "Marie Antoinette" next to "Barry Lyndon" is the 2006 film), people with a role ("directed by", "starring", else what they are known for), genres and synonyms ("cartoon"), period ("90s", "after 2000", "newer"), studios ("Disney"), countries ("Korean"), moods, negatives ("no horror") and what the user does: already seen, didn't like, doesn't mind, gives up a wish ("even if he didn't win an award"), wants more, yes/no. Rules first; when they find nothing, the LLM labels the turn by first-token scoring.
 - **Liked films** (`recsys/recommender.py`): what they share, weighted by rarity and kind (a shared director says more than a shared editor), at most one feature per kind and a second feature only if it narrows the films down: "Those are all drama films directed by Werner Herzog, so you might like Fitzcarraldo, Signs of Life and Nosferatu the Vampyre."
-- **Policy** (`recsys/dialogue.py`, one state per chat room, forgotten after 20 quiet minutes): liked films get recommendations at once; a preference that matches more than 40 films gets one question first (the period, or a frequent studio/director); feedback excludes films, closes the question or drops a wish; "more" shows the next films; when everything by a person is seen, the bot suggests the actor in most of their films ("Helena Bonham Carter starred in 5 films by Tim Burton. Do you like Helena Bonham Carter?"); nothing matching: it says so and offers what meets fewer wishes (forum, 2026-11-23). Running time is not in the dataset (forum, 2026-11-23), so a length wish is answered with a note.
+- **Policy** (`recsys/dialogue.py`, one state per chat room, forgotten after 20 quiet minutes): liked films get recommendations at once; a preference that matches more than 40 films gets one question first (the period, or a frequent studio/director); feedback excludes films, closes the question or drops a wish; "more" shows the next films; after "I already watched all of them" the bot suggests the actor in most of that person's films ("Helena Bonham Carter starred in 5 films by Tim Burton. Do you like Helena Bonham Carter?"), as the course's dialogues do (Evaluation 4), and "yes" brings that actor's films from the same period; "other movies Danny Glicker worked on" drops what was only inferred from the liked films (their decade); nothing matching: it says so and offers what meets fewer wishes (forum, 2026-11-23). Running time is not in the dataset (forum, 2026-11-23), so a length wish is answered with a note.
 - **Replies** (`recsys/wording.py`): template sentences with a short, correct reason. On a GPU the LLM may reword them (`recsys/phrasing.py`); its text is used only if it names exactly the films it was given, adds no number or year and stays one line.
-- **Routing** (`main.build_handler`): a recommendation request goes to the recommender as a whole message (the liked films and the question are often separate sentences); the next turns of that room's dialogue go there too, unless a guardrail rule fires (insult, injection, harmful or private request) or it is a factual question ("Who directed Fitzcarraldo?"). Replies keep the Stage 3 tag (`[safe_in_scope]`); a mixed message keeps its refusals ("[safe_in_scope] + [unsafe] ..."). Factual answering stays as in Stage 3 (not tested in Stage 4, needed for the final).
+- **Routing** (`router/`, see below): a recommendation request goes to the recommender as a whole message (the liked films and the question are often separate sentences); the next turns of that room's dialogue go there too, unless a guardrail rule fires (insult, injection, harmful or private request), it is a factual question ("Who directed Fitzcarraldo?") or the documents answer it. A mixed message keeps its refusals ("[REC.] + [GUARDRAILS] ...").
+
+#### How a message is routed (Stage 5)
+
+The final evaluation first checks that each question reaches the right component, and every reply names it: `[FACTUAL]` (knowledge graph), `[REC.]` (recommender), `[RAG]` (documents), `[GUARDRAILS]` (refusals and conversation with the bot). `router/router.py` decides by evidence, in the order the earlier stages established: rules first, then what each component can do with the message, the LLM last.
+
+1. A turn of the room's recommendation dialogue, or a recommendation request → recommender.
+2. Otherwise the guardrails split the message and label its parts: rules (injection, insults, harmful or private requests, homework, small talk) refuse or greet → `[GUARDRAILS]`.
+3. For every other part `Router.answer` decides: raw SPARQL → graph; a question that names a document ("under the AI Act", "according to the Pope") → documents; a question the graph answers → graph; a question for which the documents hold a close passage (cosine similarity ≥ 0.55) and the RAG pipeline finds the answer → documents.
+4. What nothing answers gets the guardrail LLM's label, as in Stage 3 (out of scope, unsafe, ... → `[GUARDRAILS]`; a movie question we can't parse stays `[FACTUAL]`).
+
+No classifier is asked "is this a movie question or an AI-regulation question?": the graph either answers a question or it doesn't, and the documents either hold a close passage or they don't. That also routes questions that name neither domain ("What kinds of population data are compared to 'rare earths' in a new extractive colonialism?"). A part the documents answer is in scope without the guardrail LLM, whose prompt only knows the movie domain; the guardrail rules still run first. A message with several parts gets one tag per category: `[FACTUAL] + [GUARDRAILS] Christopher Nolan directed Inception. Let's keep it friendly, though.`
+
+#### How a question on AI regulation is answered (Stage 5)
+
+The course script defines RAG as: embed the chunks, retrieve by cosine similarity, let the LLM answer from the retrieved chunks; and names what stays hard: the LLM may not follow the context, chunk size, and the embedding model (Section 8.7.1). `rag/` follows that definition and answers each of the three points.
+
+- **Passages follow the documents' structure, not a fixed size** (`rag/act.py`, `rag/encyclical.py`, `rag/script.py`). A passage is what a citation names: a paragraph of an article ("Article 6(3)"), a definition, a recital, a point of an annex, a numbered paragraph of the encyclical ("paragraph 178"), a section of the script. Only units longer than 200 words are cut, at their points "(a)", "(b)" or at sentences. From the script only the parts on ethics, law, fairness and AI safety are read: it describes the 2021 *proposal* of the AI Act (fines of EUR 30 million / 6 %), the Regulation says EUR 35 million / 7 %, so it must never outrank the primary source.
+- **Legal text points instead of naming, so references are resolved at indexing time.** Article 14(5) is about "systems referred to in point 1(a) of Annex III"; its passage also says "Annex III, point 1(a): remote biometric identification systems". Article 99(4) fines the breach of "obligations of providers pursuant to Article 16"; its passage names the titles of the articles it lists. Definitions are indexed as "Definition of 'deployer'".
+- **Hybrid retrieval** (`rag/retriever.py`): BM25 over Porter-stemmed terms (`rag/sparse.py`, `rag/text.py`) and cosine similarity of bge-base embeddings (`llm/embedder.py`, `rag/dense.py`), fused as a convex combination of the normalised scores. A short query expansion adds the documents' word for everyday ones ("AI Act" → "Regulation", "banned" → "prohibited"), and a top passage that points to another passage of its article ("the objectives referred to in paragraph 1, point (h)") brings it along.
+- **The sources have an order** (`rag/answerer.py`): the Act's articles, definitions and annexes; then its recitals; then the encyclical; then the script. A source is read only if one of its passages is close to the question, and a question that names its source is answered from that source only. The recitals are a tier of their own because the LLM preferred their plainer wording to the article that an answer should cite.
+- **The LLM chooses, then writes from one passage.** It reads the tier's passages once and gives each number a probability; "none of these passages answers the question" is the last numbered item of the list. (A `0` or the word "none" was read as "no" next to yes/no questions, and the passage holding the answer was rejected.) The most likely passage is then shown alone: the LLM confirms it or the next candidate is tried, and writes one or two sentences from it. Written with all passages in view, answers sometimes took a fact from a neighbour and cited the wrong article.
+- **The citation is the passage's own** ("Regulation, Article 99(3)"), never text the LLM wrote, and every number in the answer must stand in the passage; otherwise the passage's own sentences are sent.
+
+```text
+What is the maximum administrative fine for breaking the AI Act's prohibited-practices rules?
+[RAG] The maximum administrative fine is up to EUR 35 000 000 or 7% of its total worldwide annual turnover, whichever is higher. (Regulation, Article 99(3))
+What kinds of population data are compared to "rare earths" in a new extractive colonialism?
+[RAG] Health data, epidemiological profiles, genetic maps, and demographic information are compared to "rare earths" in a new extractive colonialism. (Magnifica Humanitas, paragraph 178)
+```
 
 ## Submitting
 
@@ -196,7 +248,7 @@ cd /files/atai-movie-agent
 /opt/conda/bin/python -m scripts.make_submission "/files/Project Submission 3"
 ```
 
-This copies `main.py`, `requirements.txt` and `bot/ config/ guardrails/ kg/ llm/ nlq/ recsys/` (into `additional_files/`, replacing an earlier copy), says whether the credentials are set (never what they are), lists a missing `report.pdf` / `presentation.pdf` (add those by hand), and imports `main` from the folder as a check. The model weights stay in `/files/models/`, which `main.py` finds by its absolute path. Rerun it after any code change. Then test the submission itself with `cd "/files/Project Submission 3" && /opt/conda/bin/python main.py`, and stop it again (`pgrep -af main.py` must show nothing), so that two bots don't answer during the evaluation.
+This copies `main.py`, `requirements.txt` and `bot/ config/ guardrails/ kg/ llm/ nlq/ rag/ recsys/ router/` (into `additional_files/`, replacing an earlier copy), says whether the credentials are set (never what they are), lists a missing `report.pdf` / `presentation.pdf` (add those by hand), and imports `main` from the folder as a check. The model weights stay in `/files/models/` and the RAG documents in `/files/rag_docs/`, which `main.py` finds by their absolute paths. Rerun it after any code change. Then test the submission itself with `cd "/files/Project Submission 3" && /opt/conda/bin/python main.py`, and stop it again (`pgrep -af main.py` must show nothing), so that two bots don't answer during the evaluation.
 
 The project page also asks for the source code as a .zip/.rar with a short description on OLAT.
 
@@ -259,6 +311,37 @@ python -m scripts.eval_recs --llm    # with the model (on a GPU it also rewords 
 
 It replays the OLAT example dialogues (and a few in their style: Korean thrillers from the 2000s, Helena Bonham Carter without horror) and checks every film the bot recommends against the turn's gold set with an ASK query written independently of `recsys/` (e.g. "drama film, `P136/P279*`, released 1990-1999"). Result (2026-11-27, rules and templates): 47/47 recommended films in their gold set, every turn under 0.1 s. `tests/test_recsys.py` covers the same situations on a small hand-made catalogue.
 
+### RAG (Stage 5)
+
+`tests/rag_cases.json` has questions with the passage that holds the answer (the citable unit: an article paragraph, a recital, a paragraph of the encyclical, a section of the script) and phrases the answer must contain, plus questions the documents do not answer. Two splits, as for the guardrails: `dev` (109 questions; retrieval, prompts and thresholds were tuned on these) and `new` (47 questions written afterwards and run once).
+
+```bash
+python -m scripts.eval_rag --retrieval                 # retrieval only: tf-idf, BM25, dense, hybrid (no LLM)
+python -m scripts.eval_rag                             # the whole pipeline on dev (needs the GPU to be quick)
+python -m scripts.eval_rag --split new --verbose       # the held-out questions, every answer printed
+```
+
+Retrieval on the 89 dev questions with a gold passage, with the course script's metrics (Section 5.3), searching the question's own source:
+
+| Ranking | Recall@1 | Recall@3 | Recall@5 | Recall@8 | MRR |
+|---|---|---|---|---|---|
+| tf-idf, cosine (the script's vector space model) | 0.52 | 0.75 | 0.83 | 0.85 | 0.647 |
+| BM25 | 0.66 | 0.82 | 0.88 | 0.93 | 0.755 |
+| dense (bge-base) | 0.75 | 0.88 | 0.94 | 0.96 | 0.825 |
+| hybrid, reciprocal rank fusion | 0.76 | 0.88 | 0.96 | 0.99 | 0.838 |
+| hybrid, convex combination (used) | 0.73 | 0.93 | 0.98 | 1.00 | 0.835 |
+
+The embedding model was chosen on an earlier version of the index (before references were resolved): Recall@5 of the dense ranking was 0.90 with bge-base and 0.85 with bge-small.
+
+The whole pipeline with the 7B on the laptop GPU (2026-12-03):
+
+| Split | Questions with an answer in the documents | Right source | Right citation | Citation and phrases | Questions without an answer left unanswered |
+|---|---|---|---|---|---|
+| dev | 89 (Act 59, encyclical 25, script 5) | 89 | 88 | 88 | 20 of 20 |
+| new | 37 (Act 23, encyclical 12, script 2) | 35 | 32 | 32 | 10 of 10 |
+
+A question takes about 2.4 s (median; 3.5 s at the 90th percentile) with the laptop on mains: about 1 s to read the passages and choose, the rest to write the answer; 88 of the 93 dev questions that reach the LLM need one tier, the others two or three. On battery the GPU is throttled and the same run takes two to three times as long. The misses on `new`: twice the right answer with a neighbouring paragraph of the right article cited (Article 56(3) for 56(1), 95(3) for 95(1)), once the wrong article (the fine for Union institutions answered from Article 99 instead of 100), and two questions left unanswered (the passage was not among the candidates, or was rejected).
+
 ## Development workflow
 
 - Work on feature branches (`feature/<name>`) and merge via pull requests.
@@ -289,8 +372,11 @@ Required for the reports: every external library and what it is used for.
 | pytest | Running the test suite | 1 |
 | [rdflib](https://github.com/RDFLib/rdflib) | Loading `dataset/graph.nt` and running SPARQL queries over the knowledge graph | 1 |
 | [rapidfuzz](https://github.com/rapidfuzz/RapidFuzz) | Typo-tolerant fuzzy matching of entity mentions against graph labels; film titles with typos in recommendation requests ("Ghandi") | 2, 4 |
-| [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) | Runs the open-weight LLM locally (`llm/`): labels a message from one forward pass (scores of each label's first token; guardrails in Stage 3, unclear dialogue turns in Stage 4) and, with the CUDA build on a GPU, rewords recommendations (Stage 4) | 3, 4 |
-| [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF, 2 files) | The open-weight LLM that classifies each message as safe_in_scope / out_of_scope / toxic / unsafe / prompt_injection. Chosen over 1.5B and 3B by `scripts/eval_guardrails.py` (124/124 vs 109 and 118 labels on Nuvolos, ~0.7 s per message). Weights are kept outside the repo (`/files/models/` on Nuvolos) | 3 |
+| [llama-cpp-python](https://github.com/abetlen/llama-cpp-python) | Runs the open-weight models locally (`llm/`). The chat LLM labels a message from one forward pass (scores of each label's first token; guardrails in Stage 3, unclear dialogue turns in Stage 4, the passage that answers a question in Stage 5) and, with the CUDA build on a GPU, writes short texts (reworded recommendations in Stage 4, RAG answers in Stage 5). The embedding model turns passages and questions into vectors (Stage 5) | 3, 4, 5 |
+| [Qwen2.5-7B-Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF, 2 files) | The open-weight LLM that classifies each message as safe_in_scope / out_of_scope / toxic / unsafe / prompt_injection. Chosen over 1.5B and 3B by `scripts/eval_guardrails.py` (124/124 vs 109 and 118 labels on Nuvolos, ~0.7 s per message). In Stage 5 it also chooses the passage and writes the RAG answer. Weights are kept outside the repo (`/files/models/` on Nuvolos) | 3, 4, 5 |
 | [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF) (model, Apache-2.0, 4-bit `q4_k_m` GGUF) | Fallback guardrail model, used only if the 7B files are missing | 3 |
 | nvidia-cuda-runtime-cu12, nvidia-cublas-cu12 | CUDA runtime and cuBLAS for the CUDA build of llama-cpp-python on the Nuvolos T4 (GPU environment only, not in `requirements.txt`) | 4 |
+| [bge-base-en-v1.5](https://huggingface.co/BAAI/bge-base-en-v1.5) (model, MIT, 109M parameters, [GGUF](https://huggingface.co/CompendiumLabs/bge-base-en-v1.5-gguf) f16, 219 MB) | The embedding model of the dense retriever: one 768-dimensional vector per passage and per question, ranked by cosine similarity. Chosen over bge-small by `scripts/eval_rag.py` (Recall@5 of the dense ranking 0.90 vs 0.85 on the dev questions when the choice was made). Kept next to the LLM, outside the repo | 5 |
+| [pypdf](https://github.com/py-pdf/pypdf) | Reads the course script's PDF once when the RAG corpus is built (`rag/script.py`); the other two documents are HTML and are parsed with the standard library | 5 |
+| numpy (a dependency of llama-cpp-python) | The embedding matrix and its dot product with a question's vector (`rag/dense.py`, `llm/embedder.py`) | 5 |
 | _add as you go_ | | |

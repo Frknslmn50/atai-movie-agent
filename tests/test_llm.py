@@ -10,7 +10,8 @@ import time
 import pytest
 
 from llm import LLMError, find_model, load_label_scorer, usable_cpus
-from llm.model import label_probabilities
+from llm.embedder import QUERY_PREFIXES, embed_gpu_layers, load_embedder
+from llm.model import DEFAULT_CONTEXT_TOKENS, context_tokens, label_probabilities
 
 # The guardrails' prompt (instructions + examples). Without the examples the
 # 1.5B model mislabels even the OLAT examples (calculus homework -> unsafe),
@@ -75,6 +76,31 @@ def test_load_label_scorer_with_a_bad_file_returns_none(tmp_path):
     bad.write_bytes(b"not a model")
     pytest.importorskip("llama_cpp")
     assert load_label_scorer(str(bad), LABELS) is None
+
+
+def test_the_context_size_can_be_set_from_the_environment(monkeypatch):
+    monkeypatch.delenv("LLM_CONTEXT_TOKENS", raising=False)
+    assert context_tokens() == DEFAULT_CONTEXT_TOKENS >= 4096  # a RAG prompt holds several passages
+    monkeypatch.setenv("LLM_CONTEXT_TOKENS", "2048")
+    assert context_tokens() == 2048
+    monkeypatch.setenv("LLM_CONTEXT_TOKENS", "many")
+    assert context_tokens() == DEFAULT_CONTEXT_TOKENS
+
+
+def test_embedding_settings_and_a_missing_embedding_model(monkeypatch):
+    assert load_embedder(None) is None  # retrieval then uses BM25 only
+    monkeypatch.delenv("EMBED_GPU_LAYERS", raising=False)
+    assert embed_gpu_layers() == 0  # the chat model keeps the GPU's memory
+    monkeypatch.setenv("EMBED_GPU_LAYERS", "-1")
+    assert embed_gpu_layers() == -1
+    assert "searching relevant passages" in QUERY_PREFIXES["bge"]
+
+
+def test_load_embedder_with_a_bad_file_returns_none(tmp_path):
+    bad = tmp_path / "broken.gguf"
+    bad.write_bytes(b"not a model")
+    pytest.importorskip("llama_cpp")
+    assert load_embedder(str(bad)) is None
 
 
 # ---- slow tests: the real model -------------------------------------------

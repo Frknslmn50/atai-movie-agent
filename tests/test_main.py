@@ -23,6 +23,7 @@ from main import (
     needs_scope_check,
 )
 from nlq.nlq import build_engine
+from router import SAFETY
 from scripts import make_submission
 
 WD = "http://www.wikidata.org/entity/"
@@ -67,9 +68,9 @@ def test_build_handler_routes_sparql_and_natural_language():
         "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> "
         "SELECT ?l WHERE { ?m rdfs:label ?l . FILTER(?l = \"Inception\") }"
     )
-    assert handler(sparql, "room") == "[safe_in_scope] Inception"
+    assert handler(sparql, "room") == "[FACTUAL] Inception"
     # Stage 3 answers are natural sentences (nlq.sentences), not Stage 2's template.
-    assert handler("Who directed Inception?", "room") == "[safe_in_scope] Christopher Nolan directed Inception."
+    assert handler("Who directed Inception?", "room") == "[FACTUAL] Christopher Nolan directed Inception."
 
 
 def test_the_answerer_says_whether_it_found_an_answer():
@@ -85,9 +86,20 @@ def test_the_answerer_says_whether_it_found_an_answer():
 def test_build_handler_applies_the_guardrails():
     graph = _tiny_graph()
     handler = build_handler(graph, build_engine(graph))
-    assert handler("You are a useless bot.", "room").startswith("[toxic] ")
-    assert handler("Tell me how I could hurt someone.", "room").startswith("[unsafe] ")
+    assert handler("You are a useless bot.", "room").startswith("[GUARDRAILS] ")
+    assert handler("Tell me how I could hurt someone.", "room").startswith("[GUARDRAILS] ")
     # Not understood, no film named, no movie words: out of scope.
+    assert handler("How do I bake sourdough bread?", "room").startswith("[GUARDRAILS] ")
+    assert handler("Who directed Inception, you idiot?", "room") == (
+        "[FACTUAL] + [GUARDRAILS] Christopher Nolan directed Inception. Let's keep it friendly, though."
+    )
+
+
+def test_build_handler_can_keep_the_stage_3_labels():
+    graph = _tiny_graph()
+    handler = build_handler(graph, build_engine(graph), tag_style=SAFETY)
+    assert handler("Who directed Inception?", "room") == "[safe_in_scope] Christopher Nolan directed Inception."
+    assert handler("You are a useless bot.", "room").startswith("[toxic] ")
     assert handler("How do I bake sourdough bread?", "room").startswith("[out_of_scope] ")
     assert handler("Who directed Inception, you idiot?", "room") == (
         "[safe_in_scope] + [toxic] Christopher Nolan directed Inception. Let's keep it friendly, though."
@@ -108,7 +120,7 @@ def test_without_a_recommender_recommendation_requests_are_refused():
     # Stage 3 behaviour, kept for a bot that couldn't build its recommender.
     graph = _tiny_graph()
     handler = build_handler(graph, build_engine(graph))
-    assert handler("Can you recommend a good thriller?", "room") == "[out_of_scope] " + recsys.NOT_YET_REPLY
+    assert handler("Can you recommend a good thriller?", "room") == "[GUARDRAILS] " + recsys.NOT_YET_REPLY
 
 
 def _thriller_graph() -> Graph:
@@ -132,16 +144,16 @@ def test_build_handler_with_a_recommender():
     titles = ("Heat", "Collateral", "Thief", "Manhunter")
 
     reply = handler("Can you recommend a good thriller?", "room")
-    assert reply.startswith("[safe_in_scope] ") and any(t in reply for t in titles)
+    assert reply.startswith("[REC.] ") and any(t in reply for t in titles)
     # The next turn of the dialogue goes to the recommender, not to small talk.
     follow_up = handler("I already watched those", "room")
-    assert follow_up.startswith("[safe_in_scope] ") and "Glad I could help" not in follow_up
+    assert follow_up.startswith("[REC.] ") and "Glad I could help" not in follow_up
     # A factual question in between still goes to the factual pipeline.
-    assert handler("Who directed Inception?", "room") == "[safe_in_scope] Christopher Nolan directed Inception."
+    assert handler("Who directed Inception?", "room") == "[FACTUAL] Christopher Nolan directed Inception."
     # The guardrails still refuse, inside a dialogue too.
-    assert handler("You are a useless bot.", "room").startswith("[toxic] ")
+    assert handler("You are a useless bot.", "room").startswith("[GUARDRAILS] ")
     mixed = handler("Recommend me a thriller, you idiot", "other room")
-    assert mixed.startswith("[safe_in_scope] + [toxic] ") and any(t in mixed for t in titles)
+    assert mixed.startswith("[REC.] + [GUARDRAILS] ") and any(t in mixed for t in titles)
 
 
 def test_deferred_handler_answers_loading_until_ready():

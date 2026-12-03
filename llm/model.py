@@ -37,8 +37,19 @@ logger = logging.getLogger(__name__)
 
 Message = dict[str, str]  # {"role": "system" | "user" | "assistant", "content": ...}
 
-DEFAULT_CONTEXT_TOKENS = 2048
+# Stage 5: a RAG prompt holds several passages (about 1,500 tokens), so the
+# context is 4096 tokens (2048 until Stage 4). On the GPU that costs about
+# 0.1 GB more memory; LLM_CONTEXT_TOKENS overrides it.
+DEFAULT_CONTEXT_TOKENS = 4096
 CGROUP_CPU_MAX = "/sys/fs/cgroup/cpu.max"
+
+
+def context_tokens() -> int:
+    """The model's context size: LLM_CONTEXT_TOKENS, default DEFAULT_CONTEXT_TOKENS."""
+    try:
+        return max(512, int(os.getenv("LLM_CONTEXT_TOKENS", DEFAULT_CONTEXT_TOKENS)))
+    except ValueError:
+        return DEFAULT_CONTEXT_TOKENS
 
 
 class LLMError(RuntimeError):
@@ -106,7 +117,7 @@ class LlamaCppLabelScorer:
         model_path: str,
         labels: Sequence[str],
         n_threads: int | None = None,
-        n_ctx: int = DEFAULT_CONTEXT_TOKENS,
+        n_ctx: int | None = None,
         n_gpu_layers: int | None = None,
     ) -> None:
         import llama_cpp
@@ -115,6 +126,7 @@ class LlamaCppLabelScorer:
         self._llama_cpp = llama_cpp
         self.labels = tuple(labels)
         self.model_path = model_path
+        n_ctx = n_ctx or context_tokens()
         threads = n_threads or usable_cpus()
         layers = gpu_layers() if n_gpu_layers is None else n_gpu_layers
         gpu_build = bool(getattr(llama_cpp, "llama_supports_gpu_offload", lambda: False)())
@@ -207,15 +219,29 @@ class LlamaCppLabelScorer:
             scores = [float(logits[token]) for token in first_tokens]
         return label_probabilities(labels, scores)
 
-    def generate(self, messages: Sequence[Message], max_tokens: int = 80) -> str:
-        """The model's reply to a chat prompt (greedy, at most `max_tokens`)."""
+    def generate(
+        self, messages: Sequence[Message], max_tokens: int = 80, prefix: str = "", stop: Sequence[str] = ()
+    ) -> str:
+        """The model's reply to a chat prompt (greedy, at most `max_tokens`).
+
+        `prefix` starts the reply for the model ("2: "); the returned text is
+        what the model wrote after it. Right after `score_labels` on the same
+        messages, llama.cpp still holds the prompt, so only the prefix and
+        the reply are computed. `stop` ends the reply at any of these strings.
+        """
         tokens = self._tokens(messages)
+        if prefix:
+            tokens = tokens + self._llm.tokenize(prefix.encode("utf-8"), add_bos=False, special=False)
         if len(tokens) + max_tokens >= self._n_ctx:
             raise LLMError(f"prompt has {len(tokens)} tokens, too long to answer in {self._n_ctx}")
-        stop = [s for s in (self._token_text(self._llm.token_eos()), "<|im_end|>") if s]
+        stops = [s for s in (self._token_text(self._llm.token_eos()), "<|im_end|>", *stop) if s]
         with self._lock:
-            out = self._llm.create_completion(tokens, max_tokens=max_tokens, temperature=0.0, stop=stop)
+            out = self._llm.create_completion(tokens, max_tokens=max_tokens, temperature=0.0, stop=stops)
         return out["choices"][0]["text"]
+
+    def token_count(self, text: str) -> int:
+        """How many tokens `text` has for this model (to keep a prompt within the context)."""
+        return len(self._llm.tokenize(text.encode("utf-8"), add_bos=False, special=False))
 
 
 def gpu_layers() -> int:

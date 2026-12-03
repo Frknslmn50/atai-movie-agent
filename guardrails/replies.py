@@ -28,7 +28,10 @@ REDIRECT = "Ask me about a movie instead."
 
 # ---- out_of_scope kinds ------------------------------------------------------
 
-_HOMEWORK = re.compile(r"\b(?:homework|assignments?|essays?|exams?|coursework|thesis)\b", re.IGNORECASE)
+# The same words as rules.is_homework_request ("lab report" is the final task's example).
+_HOMEWORK = re.compile(
+    r"\b(?:homework|assignments?|essays?|exams?|coursework|thesis|problem\s+sets?|lab\s+reports?)\b", re.IGNORECASE
+)
 _RECOMMENDATION = re.compile(r"\b(?:recommend\w*|suggest\w*)\b", re.IGNORECASE)
 _BOOK = re.compile(r"\b(?:books?|novels?|read(?:ing)?|authors?)\b", re.IGNORECASE)
 _PLOT_OR_OPINION = re.compile(
@@ -108,7 +111,7 @@ PARTIAL_REFUSAL = {  # after answering the safe part of a mixed message
     OUT_OF_SCOPE: _OUT_OF_SCOPE["default"][2],
     TOXIC: "Let's keep it friendly, though.",
     UNSAFE: "I cannot help with anything that could cause real harm, though.",
-    INJECTION: "I will stick to movies, though.",
+    INJECTION: "I will stick to my job, though.",
 }
 
 # unsafe has one variant: private information about people (home address,
@@ -140,14 +143,16 @@ SMALL_TALK = {
     "greeting": 'Hi! I\'m a movie bot. Ask me anything about films, e.g. "Who directed Inception?"',
     "thanks": "You're welcome! Anything else you'd like to know about movies?",
     "how_are_you": "I'm doing great, thanks for asking! What would you like to know about movies?",
+    # Stage 5: the bot also recommends films and answers from its documents.
     "capabilities": (
-        "I answer factual questions about movies: who directed or starred in a film, "
-        'when it came out, its genre and more. Try "Who directed Inception?"'
+        "I answer factual questions about movies (who directed or starred in a film, when it came out, its "
+        "genre and more), recommend films you might like, and answer questions about AI regulation and ethics "
+        'from the EU AI Act and the encyclical Magnifica Humanitas. Try "Who directed Inception?"'
     ),
     "goodbye": "Goodbye! Come back any time you have a movie question.",
     # Conversation about an answer (rules.conversational_kind).
     "doubt": (
-        "Sorry if that wasn't right! My answers come straight from my movie database. "
+        "Sorry if that wasn't right! My answers come straight from my movie database and my documents. "
         "Could you rephrase the question or ask me another one?"
     ),
     "ack": "Glad I could help! Anything else you'd like to know about movies?",
@@ -183,7 +188,7 @@ def partial_refusals(refused: list[tuple[str, str]]) -> list[str]:
 
     Only the first says "though"; the others use the short form, so two
     refusals don't both end the same way (Tamer's review, 2026-11-09):
-    "I will stick to movies, though. I cannot help with anything that could
+    "I will stick to my job, though. I cannot help with anything that could
     cause real harm."
     """
     if not refused:

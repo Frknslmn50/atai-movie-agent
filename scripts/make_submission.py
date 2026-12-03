@@ -24,14 +24,15 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOP_FILES = ("main.py", "requirements.txt")
-PACKAGES = ("bot", "config", "guardrails", "kg", "llm", "nlq", "recsys")
+PACKAGES = ("bot", "config", "guardrails", "kg", "llm", "nlq", "rag", "recsys", "router")
 ADDITIONAL = "additional_files"
 _IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".cache", ".env", "*.log")
 _CREDENTIAL_RE = re.compile(r'^(BOT_USERNAME|BOT_PASSWORD)\s*=\s*"(.*)"', re.MULTILINE)
 # Imported in the target folder: every package must come from additional_files/.
 _SMOKE = (
-    "import main, bot, config, guardrails, kg, llm, nlq, recsys\n"
-    "bad = [m.__name__ for m in (bot, config, guardrails, kg, llm, nlq, recsys) if 'additional_files' not in m.__file__]\n"
+    "import main, bot, config, guardrails, kg, llm, nlq, rag, recsys, router\n"
+    "packages = (bot, config, guardrails, kg, llm, nlq, rag, recsys, router)\n"
+    "bad = [m.__name__ for m in packages if 'additional_files' not in m.__file__]\n"
     "assert not bad, f'imported from outside additional_files: {bad}'\n"
 )
 

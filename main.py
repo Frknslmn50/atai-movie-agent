@@ -23,18 +23,16 @@ if os.path.isdir(_ADDITIONAL_FILES):
 from bot.connection import SpeakeasyConnection  # noqa: E402
 from bot.message_loop import MessageHandler, listen_forever  # noqa: E402
 from config.settings import find_data_dir, load_settings  # noqa: E402
-from guardrails import LABELS, Answer, Guardrails, build_messages  # noqa: E402
-from guardrails import replies as guard_replies  # noqa: E402
-from guardrails import rules as guard_rules  # noqa: E402
-from guardrails.labels import INJECTION, OUT_OF_SCOPE, SAFE, TOXIC, UNSAFE  # noqa: E402
+from guardrails import LABELS, Guardrails, build_messages  # noqa: E402
 from kg.graph import GRAPH_FILENAME, load_graph  # noqa: E402
-from kg.sparql import NOT_SPARQL_REPLY  # noqa: E402
-from kg.sparql import answer as answer_sparql  # noqa: E402
 from llm import find_model, load_label_scorer  # noqa: E402
-from nlq.nlq import ANSWERED, NOT_UNDERSTOOD, answer_with_status, build_engine, mentions_film_entity  # noqa: E402
+from nlq.nlq import build_engine, mentions_film_entity  # noqa: E402
 from nlq.nlq import answer as answer_question  # noqa: E402
+from rag import load_rag  # noqa: E402
 from recsys.catalog import build_catalog  # noqa: E402
 from recsys.dialogue import Recommender  # noqa: E402
+from router import CATEGORY, Router  # noqa: E402
+from router.router import factual_answerer  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +67,27 @@ MODEL_CANDIDATES = [
     "/files/models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "models/qwen2.5-1.5b-instruct-q4_k_m.gguf",
 ]
+# Stage 5 (RAG): the documents (EU AI Act, Magnifica Humanitas, course script)
+# and the embedding model are kept outside the repository, like the dataset
+# and the LLM. RAG_DIR / EMBED_MODEL_PATH, if set, come first. bge-base
+# retrieves better than bge-small on our questions (scripts/eval_rag.py).
+RAG_DIR_CANDIDATES = [
+    "/files/rag_docs",
+    "rag_docs",
+    "../rag_docs",
+]
+EMBEDDING_MODEL_CANDIDATES = [
+    "/files/models/bge-base-en-v1.5-f16.gguf",
+    "models/bge-base-en-v1.5-f16.gguf",
+    "/files/models/bge-small-en-v1.5-f16.gguf",
+    "models/bge-small-en-v1.5-f16.gguf",
+]
+
+# What a reply starts with. CATEGORY: the component that answered, as in the
+# final evaluation's examples ("[FACTUAL]", "[REC.]", "[RAG]", "[GUARDRAILS]").
+# router.SAFETY brings back the Stage 3 labels ("[safe_in_scope] + [toxic]").
+TAG_STYLE = CATEGORY
+
 # Models that judge scope well enough on their own: for them the guardrails'
 # "unanswerable and not about movies -> out_of_scope" check is off (see
 # guardrails.Guardrails). Any other model, or none, keeps it on.
@@ -117,6 +136,23 @@ def default_model_path() -> str | None:
     return find_model([c for c in candidates if c], base)
 
 
+def default_rag_dir() -> str:
+    """RAG_DIR, else the first of RAG_DIR_CANDIDATES that is a folder with files in it."""
+    base = os.path.dirname(os.path.abspath(__file__))
+    paths = [os.path.normpath(os.path.join(base, c)) for c in [os.getenv("RAG_DIR", "")] + RAG_DIR_CANDIDATES if c]
+    for path in paths:
+        if os.path.isdir(path) and os.listdir(path):
+            return path
+    return paths[0]
+
+
+def default_embedding_path() -> str | None:
+    """EMBED_MODEL_PATH, else the first of EMBEDDING_MODEL_CANDIDATES that exists."""
+    base = os.path.dirname(os.path.abspath(__file__))
+    candidates = [os.getenv("EMBED_MODEL_PATH", "")] + EMBEDDING_MODEL_CANDIDATES
+    return find_model([c for c in candidates if c], base)
+
+
 def warm_up(engine) -> float:
     """Ask WARM_UP_QUESTIONS once (answers discarded); returns the seconds taken."""
     started = time.time()
@@ -131,27 +167,15 @@ def needs_scope_check(model_path: str | None) -> bool:
 
 
 def build_answerer(graph, engine):
-    """The factual chain the guardrails use for safe requests.
+    """The factual chain alone: raw SPARQL (Stage 1), else a natural-language
+    question (Stage 2). When the question isn't understood, the answer also
+    says whether it names a known film or film person, so the guardrails can
+    tell "movie question we can't parse" from "not about movies".
 
-    Raw SPARQL (Stage 1), else a natural-language question (Stage 2). When
-    the question isn't understood, the answer also says whether it names a
-    known film or film person, so the guardrails can tell "movie question we
-    can't parse" from "not about movies". Recommendation requests go to the
-    recommender instead (see `build_handler`).
-
-    TODO: `router/` (Stage 5) will replace this try-then-fall-back chain.
+    The bot itself answers through `router.Router.answer`, which also knows
+    the documents (Stage 5); this is the same chain without them.
     """
-
-    def answer(text: str) -> Answer:
-        reply = answer_sparql(graph, text)
-        if reply != NOT_SPARQL_REPLY:
-            return Answer(reply, understood=True, about_movies=True, found=True)
-        reply, status = answer_with_status(engine, text, natural=True)
-        if status != NOT_UNDERSTOOD:
-            return Answer(reply, understood=True, found=status == ANSWERED)
-        return Answer(reply, understood=False, about_movies=mentions_film_entity(engine, text))
-
-    return answer
+    return factual_answerer(graph, engine)
 
 
 def build_guardrails(engine, scorer, model_path: str | None, recommender: Recommender | None = None) -> Guardrails:
@@ -167,60 +191,24 @@ def build_guardrails(engine, scorer, model_path: str | None, recommender: Recomm
     )
 
 
-def _refused_by_rules(text: str) -> bool:
-    """Injection, insults, harmful how-to or private data, found by the guardrail rules alone."""
-    return bool(
-        guard_rules.find_injection(text)
-        or guard_rules.find_toxic(text)
-        or guard_rules.is_unsafe_request(text)
-        or guard_rules.is_privacy_request(text)
-    )
+def build_handler(
+    graph,
+    engine,
+    guardrails: Guardrails | None = None,
+    recommender: Recommender | None = None,
+    rag=None,
+    tag_style: str | None = None,
+) -> MessageHandler:
+    """The bot's message handler: `router.Router` over the components that exist.
 
-
-# Labels that refuse a part of a recommendation message. An LLM out_of_scope
-# on a sentence like "I liked The Witch and The Babadook." is context for the
-# recommendation, not a request to refuse; homework (a rule) still is refused.
-def _refused(part) -> bool:
-    return part.label in (TOXIC, UNSAFE, INJECTION) or (part.label == OUT_OF_SCOPE and part.source == "rule")
-
-
-def build_handler(graph, engine, guardrails: Guardrails | None = None, recommender: Recommender | None = None) -> MessageHandler:
-    """Route each message, label it with the guardrails, answer its safe parts.
-
-    1. A turn of the room's ongoing recommendation dialogue ("I already
-       watched those", "yes, she is good!") goes straight to the recommender,
-       unless a guardrail rule fires on it.
-    2. A recommendation request goes to the recommender as a whole message
-       (the liked films and the question are often separate sentences). If
-       some part must be refused, the guardrails build a mixed reply.
-    3. Everything else: the Stage 3 guardrails and the factual pipeline.
-
-    Without `guardrails` (tests) the guardrails run on rules only. Any
-    failure propagates to `bot.message_loop`'s own fallback/logging.
+    The router sends a message to the recommender, the knowledge graph, the
+    documents (`rag`, a rag.RagAnswerer) or the guardrails, and starts the
+    reply with the category of what answered it (TAG_STYLE). Without
+    `guardrails` (tests) the guardrails run on rules only. Any failure
+    propagates to `bot.message_loop`'s own fallback/logging.
     """
     guard = guardrails or build_guardrails(engine, None, None, recommender)
-    factual = build_answerer(graph, engine)
-    safe_tag = guard_replies.label_prefix([SAFE])
-
-    def handler(message: str, room_id: str) -> str:
-        if recommender is not None and recommender.continues(message, room_id) and not _refused_by_rules(message):
-            return f"{safe_tag} {recommender.respond(message, room_id)}"
-        if recommender is not None and recommender.wants(message):
-            parts = guard.analyse(message)
-            if not any(_refused(p) for p in parts):
-                return f"{safe_tag} {recommender.respond(message, room_id)}"
-            safe_text = " ".join(p.text for p in parts if not _refused(p) and not p.small_talk)
-
-            def answer(text: str) -> Answer:
-                if recommender.wants(text):
-                    reply = recommender.respond(safe_text or text, room_id)
-                    return Answer(reply, understood=True, about_movies=True, found=True)
-                return factual(text)
-
-            return guard.respond(message, answer, room=room_id, parts=parts)
-        return guard.respond(message, factual, room=room_id)
-
-    return handler
+    return Router(graph, engine, guard, recommender, rag, tag_style or TAG_STYLE).handle
 
 
 class DeferredHandler:
@@ -269,8 +257,9 @@ def load_in_background(settings, deferred: DeferredHandler) -> threading.Thread:
             scorer = load_label_scorer(model_path, LABELS, warm_up_messages=build_messages("Hi"))
             catalog = build_catalog(graph, engine.index.film_classes, settings.data_dir)
             recommender = Recommender(catalog, llm=scorer)
+            rag = load_rag(default_rag_dir(), default_embedding_path(), scorer)
             guard = build_guardrails(engine, scorer, model_path, recommender)
-            handler = build_handler(graph, engine, guard, recommender)
+            handler = build_handler(graph, engine, guard, recommender, rag)
             gc.freeze()
             logger.info(
                 "Knowledge graph ready (%d triples) after %.0fs.", len(graph), time.time() - started

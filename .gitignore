@@ -156,6 +156,12 @@ activemq-data/
 graph.pkl
 graph.pkl.tmp
 graph.pkl.meta.json
+# Stage 5 RAG documents (AI Act, Magnifica Humanitas, course script) and the
+# chunk/embedding caches built from them (rag/corpus.py, rag/dense.py)
+/rag_docs/
+script-*.pdf
+rag_corpus.json
+rag_embeddings*.npz
 
 # Environments
 .env

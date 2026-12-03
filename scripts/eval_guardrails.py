@@ -115,10 +115,12 @@ def main() -> int:
     if args.with_graph:
         from config.settings import Settings
         from kg.graph import load_graph
-        from main import build_handler, default_data_dir
+        from main import build_handler, default_data_dir, default_embedding_path, default_rag_dir
         from nlq.nlq import build_engine, mentions_film_entity
+        from rag import load_rag
         from recsys.catalog import build_catalog
         from recsys.dialogue import Recommender
+        from router import SAFETY
 
         data_dir = os.getenv("DATA_DIR") or default_data_dir()
         print(f"Loading the knowledge graph from {data_dir} ...")
@@ -127,7 +129,9 @@ def main() -> int:
         recommender = Recommender(build_catalog(graph, engine.index.film_classes, data_dir), llm=scorer)
         guard.mentions_film = lambda text: mentions_film_entity(engine, text)
         guard.recommends = recommender.wants
-        handler = build_handler(graph, engine, guard, recommender)
+        # The whole bot, documents included (Stage 5), with the Stage 3 labels as tags.
+        rag = load_rag(default_rag_dir(), default_embedding_path(), scorer)
+        handler = build_handler(graph, engine, guard, recommender, rag, tag_style=SAFETY)
 
     cases = [c for c in load_cases() if args.split in (None, c.get("split", "dev"))]
     results = []
