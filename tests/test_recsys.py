@@ -179,8 +179,17 @@ def test_disambiguation_uses_the_other_liked_films(catalog):
     marie = [f for f in catalog.films if catalog.films[f].label == "Marie Antoinette"]
     chosen = disambiguate(catalog, [[FILMS["The Grand Budapest Hotel"]], marie, [FILMS["Barry Lyndon"]]])
     assert catalog.films[chosen[1]].year == 2006
-    # Alone, the better-known one wins.
+    # Alone, and with as much known about both, the one more people rated wins.
     assert catalog.films[disambiguate(catalog, [marie])[0]].year == 1938
+
+
+def test_a_title_alone_means_the_film_the_graph_says_most_about():
+    # "Heat": the 1995 film has its cast and crew in the graph, the 1987 one a few credits
+    # and, in the dataset's ratings, three more votes.
+    cat = Catalog()
+    known = _add(cat, "Heat", 1995, [("director", HERZOG), ("cast", KINSKI), ("cast", HBC), ("genre", DRAMA)], votes=28)
+    obscure = _add(cat, "Heat", 1987, [("genre", DRAMA)], votes=31)
+    assert disambiguate(cat, [[obscure, known]]) == [known]
 
 
 def test_matching_with_period_and_negatives(catalog):
@@ -459,6 +468,26 @@ def test_lists_with_commas_in_titles():
 )
 def test_reworded_replies_are_checked(text, ok):
     assert phrasing.acceptable(text, "drama films directed by Werner Herzog", ["Fitzcarraldo", "Signs of Life"]) is ok
+
+
+def test_a_reworded_reply_keeps_the_reason_where_the_template_gives_it():
+    reason, titles = "drama films directed by Werner Herzog", ["Fitzcarraldo", "Signs of Life"]
+    assert phrasing.reason_parts(reason) == [("drama",), ("werner", "herzog")]
+    bare = "You might enjoy Fitzcarraldo and Signs of Life."
+    assert phrasing.acceptable(bare, reason, titles)  # fine after feedback ("Then you might like ...")
+    assert not phrasing.acceptable(bare, reason, titles, keep_reason=True)
+    assert phrasing.acceptable("Since you like Herzog's dramas, try Fitzcarraldo and Signs of Life!", reason, titles, True)
+    assert not phrasing.acceptable("Herzog made these: Fitzcarraldo and Signs of Life.", reason, titles, True)  # no genre
+    # Years, countries and awards count too; a title doesn't stand in for the reason.
+    assert phrasing.reason_parts("2000s thriller films from South Korea (no horror films)") == [
+        ("2000s",), ("thriller",), ("south", "korea"), ("horror",)
+    ]
+    korean, films = "2000s thriller films from South Korea", ["Oldboy", "The Chaser"]
+    assert phrasing.acceptable("Two Korean thrillers from the 2000s: Oldboy and The Chaser.", korean, films, True)
+    assert not phrasing.acceptable("Two Korean thrillers from the 1990s: Oldboy and The Chaser.", korean, films, True)
+    series = "films from the Star Wars series"
+    assert not phrasing.acceptable("Try Star Wars: Episode V.", series, ["Star Wars: Episode V"], True)
+    assert phrasing.acceptable("More from the Star Wars series: Star Wars: Episode V.", series, ["Star Wars: Episode V"], True)
 
 
 class FakeLLM:

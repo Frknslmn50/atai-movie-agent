@@ -182,7 +182,10 @@ def disambiguate(catalog: Catalog, mentions: Sequence[Sequence[URIRef]]) -> list
     with the other titles' candidates wins: the 2006 film shares Milena
     Canonero's costumes with "Barry Lyndon"; "Star Wars" next to "Gandhi"
     means Episode IV (costumes by John Mollo). Without such evidence, the
-    film more people rated wins.
+    film the graph says most about wins ("Heat" alone is the 1995 film with
+    its cast and crew, not the 1987 one with a third of the credits; the
+    rating counts of the dataset, 28 against 31, don't tell them apart),
+    then the film more people rated.
     """
     n_films = len(catalog)
     chosen: list[URIRef] = []
@@ -204,7 +207,10 @@ def disambiguate(catalog: Catalog, mentions: Sequence[Sequence[URIRef]]) -> list
                 if f in others and catalog.df(f) <= PRIMARY_MAX_SHARE * n_films
             )
 
-        chosen.append(max(candidates, key=lambda f: (evidence(f), catalog.films[f].votes, -len(catalog.films[f].label))))
+        chosen.append(max(
+            candidates,
+            key=lambda f: (evidence(f), len(catalog.features[f]), catalog.films[f].votes, -len(catalog.films[f].label)),
+        ))
     return list(dict.fromkeys(chosen))
 
 

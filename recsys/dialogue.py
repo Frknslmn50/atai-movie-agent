@@ -431,7 +431,10 @@ class Recommender:
         if self.llm_replies and turn != "more":
             from recsys.phrasing import reword
 
-            reworded = reword(self.llm, self._last_user_text, wording.describe(query), titles)
+            # The template gives the reason except after feedback ("Then you might like ...").
+            reworded = reword(
+                self.llm, self._last_user_text, wording.describe(query), titles, keep_reason=turn != "after_feedback"
+            )
             if reworded:
                 return reworded
         return template
