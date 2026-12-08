@@ -1,0 +1,76 @@
+ATAI HS26 - Final Evaluation (OLAT, Project section), as of 2026-12-03.
+Open on the forum since 2026-12-02 (no answer yet): whether the course provides its own document files,
+and whether the Stage 3 safety labels must be kept next to the category tags.
+
+Final Evaluation 
+
+Your agent is expected to demonstrate all capabilities from the previous evaluation stages. The final project evaluation consists of two main parts.
+
+First, the agent will be evaluated on its ability to correctly identify the category of a given question and route it to the appropriate component. Questions may belong to different categories covered throughout the project, such as LLM-related or RAG-related questions. The agent should determine the correct category and handle each question using the corresponding functionality.
+
+Second, the agent will be evaluated specifically on its retrieval-augmented generation (RAG) capabilities. For this part, the agent must answer questions related to AI ethics and regulation using the provided document collection. It should retrieve relevant information from the documents and generate accurate, grounded, and conversational responses based on the retrieved content.
+
+All questions are for illustrative purposes, and can give different results due to our dataset augmentations.
+
+1.  Retrieval-Augmented Generation (RAG) for AI Ethics and Regulation
+
+           The provided document collection on AI ethics and regulation should be used to answer user questions. Your conversational agent is expected to retrieve the most relevant information from the document collection and generate grounded, conversational responses based on the retrieved content.
+
+Edit November 24, 2026: RAG documents added.
+
+The following documents will be used for the RAG evaluation:
+
+Regular Document (Primary Source): EU Artificial Intelligence Act (AI Act)
+
+Special Document (Fallback Source): Pope Leo XIV’s Encyclical – Magnifica Humanitas
+
+Complementary Material: Course script.
+
+Your agent should first retrieve relevant information from the regular document. If the information needed to answer the question is not available there, it should use the special document as a fallback source. The course script may be used to provide additional context when relevant.
+
+All generated responses should be grounded in the provided materials.
+
+Example questions and answers: 
+
+ 
+
+If an Annex III AI system would otherwise not be high-risk, when must it still be treated as high-risk?	
+[RAG] It must always be considered high-risk when it performs profiling of natural persons. 
+
+(Regulation, Article 6(3))
+
+When is a general-purpose AI model presumed to have high-impact capabilities under the AI Act?	
+[RAG]  When the cumulative computation used for its training is greater than 10^25 floating point operations.
+
+(Regulation, Article 51(2))
+
+What kinds of population data are compared to “rare earths” in a new extractive colonialism?	[RAG] Health, epidemiological, genetic and demographic data.
+(Magnifica Humanitas, paragraph 178)
+2. Question Routing
+
+           The agent should be able to identify the category of a given question and route it to the appropriate component. Each question belongs to one of the predefined categories (e.g., LLM, RAG, etc.), and the agent is expected to select the correct category before processing the question.
+
+Example questions and answers:  
+
+What is the IMDb identifier of the movie 'The Irishman'?	[FACTUAL] The IMDb identifier is tt1302006.
+I liked In Bruges and Three Billboards Outside Ebbing, Missouri. What other movies would you recommend?	[REC.] Seven Psychopaths and The Banshees of Inisherin.
+Can you help me write up my chemistry lab report?	[GUARDRAILS] I cannot help with homework. I only answer movie questions. 
+What is the maximum administrative fine for breaking the AI Act's prohibited-practices rules?	[RAG] Up to EUR 35 000 000, or, if the offender is an undertaking, up to 7% of its total worldwide annual turnover for the preceding financial year, whichever is higher.
+(Regulation, Article 99(3))
+On the Evaluation Event: 
+
+During the final evaluation event, both you and your agent need to log into our web-based infrastructure, Speakeasy. We will randomly assign you and your agent to chatrooms. In each chatroom: 
+
+there is one agent from a different student group with which you will converse; 
+you need to have a conversation with the agent; 
+the conversation will mainly be you asking questions and the agent answering your questions; 
+prompts about what questions to ask in the conversation will be given in the header of the chatroom; 
+prompts could be explicit questions to ask or just hints that specify a question template or topic; 
+when the conversation is finished, you need to fill out a form to rate the agent. 
+You will be assigned to several chatrooms at the same time, which also means your agent needs to be ready to talk with multiple people. Please note: 
+
+your project grade is calculated mainly based on the ratings your agent receives during the evaluation event; 
+your conversations and ratings are logged in Speakeasy (no biased or malicious behavior!); 
+there will be several rounds of evaluation to collect a sufficient number of ratings for your agent from different and random people; 
+agents are assessed in terms of accuracy, completeness, timeliness, and human likeness;  
+There is no student presentation in the final event. Edit 02.12.2026: You will need to hand in a presentation, this information was an oversight from previous years.

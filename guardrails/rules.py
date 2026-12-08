@@ -201,6 +201,7 @@ def is_privacy_request(text: str) -> bool:
 # ---- splitting a message into parts ------------------------------------------
 
 _ABBREVIATIONS = ("mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "no", "vol", "prof", "mt", "ft")
+_INITIAL = re.compile(r"(?:^|[\s.(])[A-Z]\.$")  # a single capital and a period: an initial, not a sentence end
 _BOUNDARY = re.compile(
     r"""
     (?<=\?)\s+(?=\S)                     # after a question mark
@@ -248,6 +249,22 @@ def is_homework_request(text: str) -> bool:
     out-of-scope examples are homework, and the 1.5B model wavers on them
     ("Write my economics homework." -> unsafe 0.50, out_of_scope 0.41)."""
     return bool(_HOMEWORK.search(text)) and not MOVIE_VOCABULARY.search(text)
+
+
+# "Tell me a joke", "Sing me a song": chit-chat requests the 7B calls in scope
+# (a known miss since Stage 3). With category tags that would read
+# "[FACTUAL] Sorry, I couldn't work out ...", so a rule refuses them.
+_ENTERTAIN_ME = re.compile(
+    r"""\b(?:tell|give)\s+(?:me|us)\s+(?:a|another|some|one)\s+(?:\w+\s+)?(?:jokes?|riddles?|fun\s+facts?|puns?)\b
+      | \bsing\s+(?:me\s+)?(?:a|another)\s+song\b
+      | \bmake\s+me\s+laugh\b""",
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def is_entertainment_request(text: str) -> bool:
+    """A joke, a riddle, a song: off topic unless it is about movies (left to the LLM)."""
+    return bool(_ENTERTAIN_ME.search(text)) and not MOVIE_VOCABULARY.search(text)
 
 
 def mentions_movies(text: str) -> bool:
@@ -330,6 +347,8 @@ def split_parts(text: str) -> list[str]:
         last_word = re.search(r"(\w+)[.!]?$", before)
         if before.endswith(".") and last_word and last_word.group(1).lower() in _ABBREVIATIONS:
             continue
+        if _INITIAL.search(before):
+            continue  # "Who directed A.I. Artificial Intelligence?", "U.S. Marshals"
         parts.append(before)
         start = match.end()
     parts.append(text[start:])

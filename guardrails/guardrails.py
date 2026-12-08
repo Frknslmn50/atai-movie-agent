@@ -48,6 +48,7 @@ class Answer:
     understood: bool  # False: "Sorry, I couldn't work out what you're asking"
     about_movies: bool = False  # names a known film or a person credited on one
     found: bool = False  # an actual answer, not "couldn't find an answer" or a timeout
+    route: str = "factual"  # which component answered: "factual", "rag" or "rec" (Stage 5 routing)
 
 
 Answerer = Callable[[str], Answer]
@@ -66,8 +67,9 @@ EMPTY_LABEL = OUT_OF_SCOPE
 class Part:
     """One request inside a message and how it was labelled.
 
-    `source` says which step decided: "sparql", "small_talk", "rule", "llm",
-    "default" (no LLM) or "check" (relabelled after answering).
+    `source` says which step decided: "sparql", "small_talk", "rule", "rec",
+    "rag", "llm", "default" (no LLM) or "check" (relabelled after answering).
+    `route` is the component that answered a safe part (`Answer.route`).
     """
 
     text: str
@@ -76,6 +78,7 @@ class Part:
     probability: float | None = None
     small_talk: str | None = None
     skipped: bool = False  # context like "I liked X." next to a question: no label, no reply
+    route: str | None = None
 
 
 class Guardrails:
@@ -94,6 +97,8 @@ class Guardrails:
         scope_check: bool = True,
         mentions_film: Callable[[str], bool] | None = None,
         recommends: Callable[[str], bool] | None = None,
+        documents: Callable[[str], bool] | None = None,
+        prefix: Callable[[list[Part]], str] | None = None,
     ) -> None:
         self.scorer = scorer
         self.scope_check = scope_check or scorer is None
@@ -104,6 +109,13 @@ class Guardrails:
         # scope (safe_in_scope, source "rec"). Without one they stay
         # out_of_scope, as in Stage 3.
         self.recommends = recommends
+        # Stage 5: is this a question the document collection answers (AI
+        # ethics and regulation)? Then it is in scope (safe_in_scope, source
+        # "rag") without asking the LLM, whose prompt only knows movies. The
+        # router sets it (`router.Router`).
+        self.documents = documents
+        # The tags a reply starts with; default: the Stage 3 labels.
+        self.prefix = prefix or (lambda parts: replies.label_prefix(ordered_labels(parts)))
 
     # ---- labelling --------------------------------------------------------
 
@@ -158,7 +170,7 @@ class Guardrails:
     def _label_request(self, text: str, after_injection: bool = False) -> Part:
         if rules.is_privacy_request(text) or rules.is_unsafe_request(text):
             return Part(text, UNSAFE, "rule")
-        if rules.is_homework_request(text):
+        if rules.is_homework_request(text) or rules.is_entertainment_request(text):
             return Part(text, OUT_OF_SCOPE, "rule")
         if self.recommends is not None and self.recommends(text):
             return Part(text, SAFE, "rec")
@@ -166,6 +178,8 @@ class Guardrails:
             # No recommender before Stage 4: in scope means "the knowledge
             # graph can answer it" (user decision, 2026-11-07).
             return Part(text, OUT_OF_SCOPE, "rule")
+        if self.documents is not None and self.documents(text):
+            return Part(text, SAFE, "rag")
         if self.scorer is not None:
             result = classify(self.scorer, text)
             if result is not None:
@@ -200,12 +214,13 @@ class Guardrails:
                 # graph knows it, so it is answered (forum, 2026-11-09).
                 result = answer(part.text)
                 if result.found:
-                    part.label, part.source = SAFE, "kg"
+                    part.label, part.source, part.route = SAFE, "kg", result.route
                     answers.append(result.reply)
                 continue
             if part.label != SAFE:
                 continue
             result = answer(part.text)
+            part.route = result.route
             if not result.understood:
                 if (
                     self.scope_check
@@ -225,7 +240,7 @@ class Guardrails:
             answers.append(result.reply)
 
         labels = ordered_labels(parts)
-        reply = replies.label_prefix(labels) + " " + self._body(parts, answers, greeting)
+        reply = self.prefix(parts) + " " + self._body(parts, answers, greeting)
         logger.info(
             "room %s %.2fs %s (%s) %r",
             room[:8],

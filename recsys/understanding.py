@@ -50,10 +50,13 @@ COMMON_WORDS = frozenset(
     best new old older newer recent classic short long time night today tonight evening weekend s
     lately again still both either neither each every much many few lot lots then than too well
     give show tell find let help need looking look know think make get go see try mind prefer
+    given since because considering knowing assuming although
     """.split()
 )
 # Dropped from the front of a capitalised run before looking it up ("Can", "Recommend", "I").
 _LEAD_WORDS = COMMON_WORDS - {"the", "a", "an"}
+# Common words that are also film titles; read as one only at the end of a list of films.
+_SHORT_TITLE_WORDS = frozenset({"her", "it", "us", "she", "he"})
 
 _LIKE = re.compile(r"\b(?:i\s+(?:really\s+|also\s+)?(?:like|liked|love|loved|enjoy|enjoyed|adore|adored)|fan\s+of|favou?rites?)\b")
 _ASK = re.compile(
@@ -345,6 +348,7 @@ class _Reading:
         self._studios_countries_moods()
         self._names(min_words=1, capitalised_only=False)
         self._title_starts_and_typos()
+        self._short_titles()
 
         self.mentions.sort(key=lambda m: m[0])
         positive = [films for start, films in self.mentions if not self.negated(start)]
@@ -511,6 +515,30 @@ class _Reading:
             if not self._lookup_run(run):
                 for part in _split_run(run):
                     self._lookup_run(part)
+
+    def _short_titles(self) -> None:
+        """Very short titles as items of a list of films: "The Fountain, The Wrestler, and Pi".
+
+        A two- or three-letter word is too often just a word ("Pi", "Up",
+        "Her"), so it counts as a title only when it is capitalised, stands
+        after a comma or "and" and other films were already found (two of
+        them for a word like "Her").
+        """
+        if not self.mentions:
+            return
+        for word in self.words:
+            token = word.group()
+            lowered = token.lower()
+            if not 2 <= len(token) <= 3 or not token[0].isupper() or not self.free(*word.span()):
+                continue
+            if lowered in COMMON_WORDS and (lowered not in _SHORT_TITLE_WORDS or len(self.mentions) < 2):
+                continue
+            if not re.search(r"(?:,|\band|\bor)\s*$", self.text[: word.start()], flags=re.IGNORECASE):
+                continue
+            films = self.r.titles.get(normalize(token), [])
+            if films:
+                self.mentions.append((word.start(), films))
+                self.taken.append(word.span())
 
     def _lookup_run(self, run: list[re.Match]) -> bool:
         start, end = run[0].start(), run[-1].end()

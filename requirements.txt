@@ -25,3 +25,11 @@ rapidfuzz==3.14.6
 --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
 --only-binary=llama-cpp-python
 llama-cpp-python==0.3.36
+
+# Stage 5 (RAG): reads the course script's PDF once (rag/script.py); the
+# other two documents are HTML and need no library. Pure Python.
+pypdf==7.1.1
+
+# numpy is a dependency of llama-cpp-python and is not pinned here, so the
+# base environment on Nuvolos keeps its own build. llm/embedder.py and
+# rag/dense.py use it for the embedding matrix (cosine similarity).

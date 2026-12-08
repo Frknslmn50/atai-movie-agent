@@ -5,8 +5,10 @@
    guardrails: one forward pass, always one of the given labels.
 2. `reword`: a more natural wording of a recommendation. The model only gets
    the titles and the reason the catalogue chose; its text is used only if
-   it names every title, adds no number or year that wasn't given, and stays
-   one short line. Otherwise the template sentence is sent.
+   it names every title, adds no number or year that wasn't given, stays
+   one short line and, where the template gives the reason, still gives it
+   (the director's name, the genre, the decade). Otherwise the template
+   sentence is sent.
 
 In our GPU test (Qwen2.5-7B, RTX 3050) labelling took ~0.2 s and a reworded
 reply ~1.1 s; on a CPU rewording takes several seconds, so it is used only
@@ -56,6 +58,34 @@ REWORD_EXAMPLES = [
 ]
 MAX_REPLY_CHARS = 350
 _LEAKS = re.compile(r"USER SAID|REASON|MOVIES|<\|", re.I)
+# Words of a reason (`wording.describe`) that carry none of it: "films directed by Werner
+# Herzog" is kept by a text that says "Werner Herzog".
+_REASON_FILLER = frozenset(
+    "a after all an and as before by costumes describe directed edited film films for from in movie movies "
+    "music no nominated of on or produced series shot starring that the to users voice were with won written".split()
+)
+_REASON_WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
+
+
+def reason_parts(reason: str) -> list[tuple[str, ...]]:
+    """What a rewording must keep of a reason, in lower case: every genre and year,
+    and one word of every name.
+
+    "drama films directed by Werner Herzog" -> [("drama",), ("werner", "herzog")]: a
+    text that says "Herzog's dramas" keeps it, one that only lists titles doesn't.
+    """
+    parts: list[tuple[str, ...]] = []
+    name: list[str] = []
+    for word in _REASON_WORD.findall(reason) + [""]:
+        if word[:1].isupper():
+            name.append(word.lower())
+            continue
+        if name:
+            parts.append(tuple(name))
+            name = []
+        if word and word.lower() not in _REASON_FILLER:
+            parts.append((word.lower(),))
+    return parts
 
 
 def classify_act(llm, user_text: str, bot_text: str) -> str | None:
@@ -73,8 +103,13 @@ def classify_act(llm, user_text: str, bot_text: str) -> str | None:
     return act if probability >= MIN_ACT_PROBABILITY else None
 
 
-def reword(llm, user_text: str, reason: str, titles: Sequence[str]) -> str | None:
-    """The LLM's wording of a recommendation, or None if it fails the checks."""
+def reword(llm, user_text: str, reason: str, titles: Sequence[str], keep_reason: bool = False) -> str | None:
+    """The LLM's wording of a recommendation, or None if it fails the checks.
+
+    With `keep_reason` the text must still say why (see `acceptable`): a reply that
+    explains itself ("Those are all films directed by Fatih Akin, so ...") must not
+    come back as a bare list of titles.
+    """
     messages = [{"role": "system", "content": REWORD_SYSTEM}]
     for example_in, example_out in REWORD_EXAMPLES:
         messages += [{"role": "user", "content": example_in}, {"role": "assistant", "content": example_out}]
@@ -87,17 +122,30 @@ def reword(llm, user_text: str, reason: str, titles: Sequence[str]) -> str | Non
     except Exception:
         logger.exception("Could not reword a recommendation")
         return None
-    return text if acceptable(text, reason, titles) else None
+    return text if acceptable(text, reason, titles, keep_reason) else None
 
 
-def acceptable(text: str, reason: str, titles: Sequence[str]) -> bool:
-    """Every title present, nothing invented that looks like a fact, one short line."""
+def acceptable(text: str, reason: str, titles: Sequence[str], keep_reason: bool = False) -> bool:
+    """Every title present, nothing invented that looks like a fact, one short line;
+    with `keep_reason`, also the names, genres and years of the reason (`reason_parts`)."""
     if not text or len(text) > MAX_REPLY_CHARS or "\n" in text or _LEAKS.search(text):
         return False
     low = text.lower()
     if any(t.lower() not in low for t in titles):
         return False
+    if keep_reason:
+        # Looked for outside the titles: "Star Wars: Episode V" must not stand in for
+        # the reason "films from the Star Wars series".
+        said = low
+        for title in titles:
+            said = said.replace(title.lower(), " ")
+        if not all(any(word in said for word in part) for part in reason_parts(reason)):
+            return False
+    # No number beyond the titles' and the reason's own ("thrillers from the 2000s" is
+    # the reason "2000s thriller films" in other words).
     rest = low
     for given in list(titles) + [reason]:
         rest = rest.replace(given.lower(), " ")
+    for number in re.findall(r"\d+s?\b", reason.lower()):
+        rest = re.sub(rf"(?<!\d){re.escape(number)}(?!\d)", " ", rest)
     return not re.search(r"\d", rest)
