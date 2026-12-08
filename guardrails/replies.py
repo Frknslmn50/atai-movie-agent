@@ -197,10 +197,16 @@ def partial_refusals(refused: list[tuple[str, str]]) -> list[str]:
     return [partial_refusal(*first)] + [_shapes(label, kind)[1] for label, kind in rest]
 
 
+# A RAG answer ends with its citation after the sentence's own period: "... higher. (Regulation, Article 99(3))".
+_CITATION_AFTER_SENTENCE = re.compile(r"[.!?]\s+\((?:[^()]|\([^()]*\))*\)$")
+
+
 def as_sentence(text: str) -> str:
-    """`text` ending in punctuation, so another sentence can follow it."""
+    """`text` ending in punctuation (or in a citation after it), so another sentence can follow it."""
     text = text.strip()
-    return text if not text or text[-1] in ".!?\"'" else text + "."
+    if not text or text[-1] in ".!?\"'" or _CITATION_AFTER_SENTENCE.search(text):
+        return text
+    return text + "."
 
 
 def label_prefix(labels: list[str]) -> str:
