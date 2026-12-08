@@ -214,3 +214,17 @@ def test_messages_that_belong_elsewhere_leave_an_open_recommendation_dialogue():
     # The dialogue is still there for its own turns.
     follow_up = router.handle("I already watched those", "room")
     assert follow_up.startswith("[REC.] ") and "Glad I could help" not in follow_up
+
+
+def test_a_sparql_query_leaves_an_open_recommendation_dialogue():
+    # Seen on Nuvolos (2026-12-08): a SPARQL query sent after a recommendation went to the
+    # recommender ("act=other") instead of the graph.
+    router = _router(_default_rag(), recommender=True)
+    assert router.handle("Can you recommend a good thriller?", "room").startswith("[REC.] ")
+    query = (
+        "PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#> "
+        "PREFIX wdt: <http://www.wikidata.org/prop/direct/> "
+        'SELECT ?lbl WHERE { ?movie rdfs:label "Inception" . ?movie wdt:P57 ?d . ?d rdfs:label ?lbl . }'
+    )
+    assert router.handle(query, "room") == "[FACTUAL] Christopher Nolan"
+    assert router.handle("I already watched those", "room").startswith("[REC.] ")

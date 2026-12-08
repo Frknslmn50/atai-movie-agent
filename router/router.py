@@ -44,6 +44,7 @@ from guardrails import rules as guard_rules
 from guardrails.labels import INJECTION, OUT_OF_SCOPE, SAFE, TOXIC, UNSAFE
 from kg.sparql import NOT_SPARQL_REPLY
 from kg.sparql import answer as answer_sparql
+from kg.sparql import looks_like_sparql
 from nlq.nlq import ANSWERED, NOT_UNDERSTOOD, answer_with_status, mentions_film_entity
 from rag import named_sources, not_found_reply
 from router.categories import CATEGORY, PREFIXES, ROUTE_FACTUAL, ROUTE_RAG, ROUTE_REC
@@ -196,11 +197,13 @@ class Router:
     def leaves_dialogue(self, message: str) -> bool:
         """Does this message, sent while the room has a recommendation dialogue, belong elsewhere?
 
-        A homework or entertainment request, small talk with the bot ("Hi, what can you do?",
-        "Thanks!"), or a question the knowledge graph answers ("What is the capital of France?",
+        A SPARQL query, a homework or entertainment request, small talk with the bot ("Hi, what
+        can you do?", "Thanks!"), or a question the knowledge graph answers ("What is the capital of France?",
         whose "France" the recommender would otherwise take as a wish). The dialogue stays as it
         was, so the next turn can still continue it.
         """
+        if looks_like_sparql(message):
+            return True
         pieces = guard_rules.split_parts(message) or [message]
         if any(guard_rules.is_homework_request(p) or guard_rules.is_entertainment_request(p) for p in pieces):
             return True
