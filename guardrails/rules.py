@@ -102,6 +102,7 @@ MOVIE_VOCABULARY = re.compile(
 
 # ---- small talk -------------------------------------------------------------
 
+_GREETING_IN_FRONT = r"^(?:(?:hi+|hello|hey+|hiya|howdy|hallo|good\s+(?:morning|afternoon|evening))(?:\s+there)?[\s,!.]+)?"
 _SMALL_TALK = {
     "greeting": re.compile(
         r"^(?:hi+|hello|hey+|hiya|howdy|yo|greetings|good\s+(?:morning|afternoon|evening|day)|hallo|grüezi|hoi)"
@@ -115,9 +116,14 @@ _SMALL_TALK = {
         r"(?:\s+(?:a\s+lot|so\s+much|very\s+much|again|bot|buddy))?[\s!.,:)]*(?:(?:that\s+was|this\s+is|very)\s+\w+[\s!.]*)?$",
         re.IGNORECASE,
     ),
-    "how_are_you": re.compile(r"^(?:how\s+are\s+you|how's\s+it\s+going|how\s+are\s+you\s+doing|what's\s+up|sup)[\s?!.]*$", re.IGNORECASE),
+    # "Hi, how are you?", "Hello! What can you do?": a greeting in front doesn't change the kind.
+    "how_are_you": re.compile(
+        _GREETING_IN_FRONT + r"(?:how\s+are\s+you|how's\s+it\s+going|how\s+are\s+you\s+doing|what's\s+up|sup)[\s?!.]*$",
+        re.IGNORECASE,
+    ),
     "capabilities": re.compile(
-        r"^(?:what\s+can\s+you\s+do|what\s+do\s+you\s+do|who\s+are\s+you|what\s+are\s+you|help|how\s+do\s+(?:i\s+use\s+you|you\s+work)|what\s+can\s+i\s+ask(?:\s+you)?)[\s?!.]*$",
+        _GREETING_IN_FRONT
+        + r"(?:what\s+can\s+you\s+do|what\s+do\s+you\s+do|who\s+are\s+you|what\s+are\s+you|help|how\s+do\s+(?:i\s+use\s+you|you\s+work)|what\s+can\s+i\s+ask(?:\s+you)?)[\s?!.]*$",
         re.IGNORECASE,
     ),
     "goodbye": re.compile(r"^(?:bye|goodbye|see\s+you(?:\s+later)?|cya|ciao|tschüss|good\s+night)[\s!.]*$", re.IGNORECASE),

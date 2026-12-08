@@ -196,3 +196,21 @@ def test_categories_follow_the_parts():
     assert safety_prefix(parts) == "[prompt_injection] + [safe_in_scope] + [out_of_scope] + [toxic]"
     assert categories([Part("Hi!", SAFE, "small_talk", small_talk="greeting")]) == [GUARDRAILS]
     assert categories([Part("more please", SAFE, "rec", route="rec")]) == [REC]
+
+
+def test_messages_that_belong_elsewhere_leave_an_open_recommendation_dialogue():
+    # Seen on Nuvolos (2026-12-08): with a dialogue open, homework, "Hi, what can you do?" and
+    # "What is the capital of France?" went to the recommender, which took "France" as a wish.
+    router = _router(_default_rag(), recommender=True)
+    assert router.handle("Can you recommend a good thriller?", "room").startswith("[REC.] ")
+    assert router.handle("Can you help me write up my chemistry lab report?", "room").startswith(
+        "[GUARDRAILS] I cannot help with homework."
+    )
+    assert router.handle("Hi, what can you do?", "room").startswith("[GUARDRAILS] I answer factual questions")
+    assert router.handle("Tell me a joke", "room").startswith("[GUARDRAILS] ")
+    # A question with a film wish in it ("thriller") that the graph answers is a factual question.
+    assert router.handle("Which thriller films were released in 1984?", "room").startswith("[FACTUAL] ")
+    assert router.handle("Thanks!", "room").startswith("[GUARDRAILS] ")
+    # The dialogue is still there for its own turns.
+    follow_up = router.handle("I already watched those", "room")
+    assert follow_up.startswith("[REC.] ") and "Glad I could help" not in follow_up
