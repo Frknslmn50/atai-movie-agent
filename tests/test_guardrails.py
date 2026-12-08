@@ -623,3 +623,11 @@ def test_a_part_the_documents_answer_is_in_scope_without_the_llm():
         lambda text: Answer("Up to EUR 35 000 000. (Regulation, Article 99(3))", understood=True, found=True, route="rag"),
     )
     assert reply == "[safe_in_scope] Up to EUR 35 000 000. (Regulation, Article 99(3))"
+
+
+def test_a_citation_after_a_sentence_gets_no_second_period():
+    # "... (Regulation, Article 5(1)(c)). I will stick to my job, though." had a stray period.
+    assert replies.as_sentence("It is prohibited. (Regulation, Article 5(1)(c))") == "It is prohibited. (Regulation, Article 5(1)(c))"
+    assert replies.as_sentence("Health data. (Magnifica Humanitas, paragraph 178)") == "Health data. (Magnifica Humanitas, paragraph 178)"
+    # A parenthesis that is part of the sentence still gets one.
+    assert replies.as_sentence("Ridley Scott directed Alien (1979)") == "Ridley Scott directed Alien (1979)."
