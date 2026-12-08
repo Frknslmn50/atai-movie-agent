@@ -631,3 +631,12 @@ def test_a_citation_after_a_sentence_gets_no_second_period():
     assert replies.as_sentence("Health data. (Magnifica Humanitas, paragraph 178)") == "Health data. (Magnifica Humanitas, paragraph 178)"
     # A parenthesis that is part of the sentence still gets one.
     assert replies.as_sentence("Ridley Scott directed Alien (1979)") == "Ridley Scott directed Alien (1979)."
+
+
+def test_a_greeting_in_front_keeps_the_kind_of_small_talk():
+    from guardrails import rules
+
+    assert rules.small_talk_kind("Hi, what can you do?") == "capabilities"
+    assert rules.small_talk_kind("Hello! How are you?") == "how_are_you"
+    assert rules.small_talk_kind("Hi") == "greeting"
+    assert rules.small_talk_kind("Hi, who directed Inception?") is None

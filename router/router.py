@@ -34,6 +34,7 @@ Every reply starts with the category of what answered it (`categories`).
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from typing import Callable
@@ -60,6 +61,12 @@ def refused_by_rules(text: str) -> bool:
         or guard_rules.is_unsafe_request(text)
         or guard_rules.is_privacy_request(text)
     )
+
+
+# Small talk that is said to the bot, not an answer within a recommendation dialogue. Doubt and
+# acknowledgements ("nope", "really?", "great") stay with the dialogue: they can answer its question.
+_SMALL_TALK_OUTSIDE_DIALOGUE = frozenset({"greeting", "capabilities", "how_are_you", "thanks", "goodbye"})
+_QUESTION_START = re.compile(r"^\s*(?:who|what|when|where|which|whose|how)\b", re.IGNORECASE)
 
 
 def _refused(part: Part) -> bool:
@@ -160,7 +167,12 @@ class Router:
         """The tagged reply to one chat message."""
         started = time.perf_counter()
         recommender = self.recommender
-        if recommender is not None and recommender.continues(message, room_id) and not refused_by_rules(message):
+        if (
+            recommender is not None
+            and recommender.continues(message, room_id)
+            and not refused_by_rules(message)
+            and not self.leaves_dialogue(message)
+        ):
             documents = self.answer(message) if self._is_candidate(message) else None
             if documents is None or not (documents.route == ROUTE_RAG and documents.found):
                 return self._recommend(message, room_id)
@@ -180,6 +192,24 @@ class Router:
         reply = self.guard.respond(message, self.answer, room=room_id)
         logger.debug("routed in %.2fs: %r", time.perf_counter() - started, message[:80])
         return reply
+
+    def leaves_dialogue(self, message: str) -> bool:
+        """Does this message, sent while the room has a recommendation dialogue, belong elsewhere?
+
+        A homework or entertainment request, small talk with the bot ("Hi, what can you do?",
+        "Thanks!"), or a question the knowledge graph answers ("What is the capital of France?",
+        whose "France" the recommender would otherwise take as a wish). The dialogue stays as it
+        was, so the next turn can still continue it.
+        """
+        pieces = guard_rules.split_parts(message) or [message]
+        if any(guard_rules.is_homework_request(p) or guard_rules.is_entertainment_request(p) for p in pieces):
+            return True
+        if all(guard_rules.small_talk_kind(p) in _SMALL_TALK_OUTSIDE_DIALOGUE for p in pieces):
+            return True
+        if _QUESTION_START.match(message):
+            answer = self.answer(message)
+            return answer.found and answer.route == ROUTE_FACTUAL
+        return False
 
     def _recommend(self, message: str, room_id: str) -> str:
         part = Part(message, SAFE, "rec", route=ROUTE_REC)
