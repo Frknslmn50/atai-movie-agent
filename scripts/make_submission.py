@@ -3,6 +3,7 @@
 Run from the repo root (on Nuvolos, with the base Python):
 
     python -m scripts.make_submission "/files/Project Submission 2"
+    python -m scripts.make_submission "/files/Final Project Submission"    # Stage 5
 
 The course runs `main.py` from that folder and expects our other code in
 `additional_files/` (see the README there). This copies `main.py` and
@@ -42,8 +43,10 @@ def build(target: str) -> list[str]:
     target = os.path.abspath(target)
     if not os.path.isdir(target):
         raise ValueError(f"{target} does not exist; create the course's folder first")
-    if not os.path.basename(target).startswith("Project Submission"):
-        raise ValueError(f"{target} is not a 'Project Submission ...' folder")
+    # Only a course submission folder ("Project Submission 3", "Final Project Submission"), so that
+    # replacing additional_files/ can never hit another folder.
+    if "Project Submission" not in os.path.basename(target):
+        raise ValueError(f"{target} is not a '... Project Submission ...' folder")
 
     for name in TOP_FILES:
         shutil.copy2(os.path.join(REPO, name), os.path.join(target, name))

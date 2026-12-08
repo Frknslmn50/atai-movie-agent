@@ -205,6 +205,18 @@ def test_submission_refuses_a_folder_that_is_no_submission(tmp_path):
         make_submission.build(str(tmp_path))
     with pytest.raises(ValueError):
         make_submission.build(str(tmp_path / "Project Submission 9"))
+    other = tmp_path / "Some Other Folder"
+    other.mkdir()
+    with pytest.raises(ValueError):
+        make_submission.build(str(other))
+
+
+def test_submission_accepts_the_final_submission_folder(tmp_path):
+    # Stage 5 is submitted to "/files/Final Project Submission".
+    target = tmp_path / "Final Project Submission"
+    target.mkdir()
+    copied = make_submission.build(str(target))
+    assert "main.py" in copied and any(p.startswith("additional_files/rag/") for p in copied)
 
 
 def test_credentials_check_reads_the_constants(tmp_path):
