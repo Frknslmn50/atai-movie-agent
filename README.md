@@ -6,10 +6,7 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 
 ## Team
 
-| Name | Role / ownership |
-|---|---|
-| Furkan Salman | _TBD_ |
-| Tamer Türker  | _TBD_ |
+Developed jointly by Furkan Salman and Tamer Türker.
 
 ## Project stages
 
@@ -19,7 +16,7 @@ The agent runs on the [Speakeasy](https://speakeasy.ifi.uzh.ch/) platform and is
 | 2 | Factual QA (NL → SPARQL); no embeddings (none provided) | 21.10.2026 | ✅ Done (10/10) |
 | 3 | Open-weight LLM with safety guardrails | 11.11.2026 | ✅ Done |
 | 4 | Conversational movie recommendation | 02.12.2026 (moved from 25.11.) | ✅ Done |
-| 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | 🟨 In progress |
+| 5 | Question routing + RAG on AI ethics & regulation | 09.12.2026 | ✅ Done |
 
 ## Repository structure
 
